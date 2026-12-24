@@ -38,9 +38,9 @@ import { api } from "../api";
 import { frameOnSurface, matrixToPose, poseFor, subtree } from "../math";
 import { COLLISION, DETECT, EXISTS } from "../motion";
 import { get, isDriven, isMoving, layoutNow, run, set, shownMotion, type Store, useStore } from "../store";
-import type { Face, Obj, Pose } from "../types";
-import { loadedAsset } from "./assets";
-import { bodyKey, buildBody, faceMesh, type Look, setDetect, setLook, stretchRope } from "./bodies";
+import { type Face, type Obj, WORLD } from "../types";
+import { facesOf, keepAssets, loadedAsset } from "./assets";
+import { bodyKey, buildBody, disposeBody, faceMesh, type Look, setDetect, setLook, stretchRope } from "./bodies";
 import { createGround } from "./ground";
 
 interface Item {
@@ -75,6 +75,11 @@ export class Viewport {
   private ground = createGround();
   private sun = new DirectionalLight("#ffffff", 2.1);
   private marker = new Group(); // frame and axis of the selected object
+  private markerFrame = new AxesHelper(45);
+  private markerAxis = new LineSegments(
+    new BufferGeometry().setFromPoints([new Vector3(0, 0, -160), new Vector3(0, 0, 160)]),
+    new LineBasicMaterial({ color: "#e07b00", depthTest: false }),
+  );
   private pickedFace: Mesh | null = null;
   private corner = createCorner();
   private raycaster = new Raycaster();
@@ -103,6 +108,9 @@ export class Viewport {
     this.sun.shadow.normalBias = 2;
     scene.add(new HemisphereLight("#ffffff", "#c9d1d8", 0.9), this.sun, this.sun.target);
     scene.add(this.ground.object, this.bodies, this.handle, this.marker);
+    (this.markerFrame.material as LineBasicMaterial).depthTest = false;
+    this.markerFrame.renderOrder = this.markerAxis.renderOrder = 6;
+    this.marker.add(this.markerFrame, this.markerAxis);
 
     camera.position.set(...SIDES.iso).multiplyScalar(2000);
     this.orbit = new OrbitControls(camera, renderer.domElement);
@@ -194,6 +202,7 @@ export class Viewport {
     const present = new Set(objects.map((o) => o.id));
     for (const [id, item] of this.items) {
       if (!present.has(id)) {
+        disposeBody(item.body);
         this.bodies.remove(item.root);
         this.items.delete(id);
       }
@@ -212,6 +221,7 @@ export class Viewport {
       item.obj = obj;
       if (item.key !== key) {
         const it = item;
+        disposeBody(item.body);
         item.root.clear();
         item.body = buildBody(obj, () => {
           setLook(it.body, it.look); // the file is loaded now
@@ -225,6 +235,8 @@ export class Viewport {
         setDetect(item.body, item.detect);
       }
     }
+    const shapes = objects.flatMap((o) => [o.geometry, o.magazine?.geometry]);
+    keepAssets(new Set(shapes.flatMap((g) => g?.asset || [])));
   }
 
   /** Poses of the layout, with what is being dragged at the moment. */
@@ -308,24 +320,17 @@ export class Viewport {
     this.gizmo.setTranslationSnap(s.snap || null);
     this.gizmo.setRotationSnap(s.snap ? Math.PI / 36 : null);
 
-    this.marker.clear();
     const item = s.selection === null ? undefined : this.items.get(s.selection);
     const movable = item && !isMoving() && !s.pick && item.obj.stock_of === null && !isDriven(item.obj.id);
     if (movable) this.gizmo.attach(this.handle);
     else this.gizmo.detach();
+    this.marker.visible = item !== undefined;
     if (!item) return;
     this.moveHandle(item.root.matrix);
-    const axes = new AxesHelper(45);
-    (axes.material as LineBasicMaterial).depthTest = false;
-    axes.renderOrder = 6;
-    if (!movable || s.originMode) this.marker.add(axes);
-    if (item.obj.axis) {
-      const d = new Vector3(...item.obj.axis.dir);
-      const line = new BufferGeometry().setFromPoints([d.clone().multiplyScalar(-160), d.multiplyScalar(160)]);
-      const axis = new LineSegments(line, new LineBasicMaterial({ color: "#e07b00", depthTest: false }));
-      axis.renderOrder = 6;
-      this.marker.add(axis);
-    }
+    this.markerFrame.visible = !movable || s.originMode;
+    const { axis } = item.obj;
+    this.markerAxis.visible = axis !== null;
+    if (axis) this.markerAxis.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...axis.dir));
   }
 
   private moveHandle(world: Matrix4): void {
@@ -377,7 +382,7 @@ export class Viewport {
   private cast(solid: boolean): { id: number; hit: Intersection } | null {
     const visible = this.bodies.children.filter((o) => o.visible);
     for (const hit of this.raycaster.intersectObjects(visible, true)) {
-      if (solid && !hit.object.userData.faces) continue;
+      if (solid && !facesOf.has((hit.object as Mesh).geometry)) continue;
       let o: Object3D | null = hit.object;
       while (o && o.userData.id === undefined) o = o.parent;
       if (o) return { id: o.userData.id, hit };
@@ -420,7 +425,7 @@ export class Viewport {
     const { object, faceIndex, point: clicked } = found.hit;
     const mesh = object as Mesh;
     const triangle = faceIndex ?? 0;
-    const face = (mesh.userData.faces as Face[]).find((f) => triangle >= f.first && triangle < f.first + f.count);
+    const face = facesOf.get(mesh.geometry)?.find((f) => triangle >= f.first && triangle < f.first + f.count);
     if (!face) return null;
     const point = new Vector3(...face.p).applyMatrix4(mesh.matrixWorld);
     const direction = new Vector3(...face.d).transformDirection(mesh.matrixWorld);
@@ -481,29 +486,34 @@ export class Viewport {
     this.dirty = true;
   }
 
-  /** Place for a new object with this size: a free one, as close as possible to the middle of the view. */
-  insertPose(sizeX = 160, sizeY = 160): Pose {
+  /** Place for a new object with this size: a free one, as close as possible to the middle of the view.
+   *  on: the object it stands on. */
+  freePlace(sizeX = 160, sizeY = 160): { at: Vector3; on: number } {
     const [x0, y0] = [Math.round(this.orbit.target.x / 10) * 10, Math.round(this.orbit.target.y / 10) * 10];
     const step = Math.max(50, Math.round(Math.max(sizeX, sizeY) / 20) * 10);
     const places: [number, number][] = [];
     for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) places.push([i * step, k * step]);
     places.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
     const corners = [-1, 1].flatMap((i) => [-1, 1].map((k) => [(i * sizeX) / 2, (k * sizeY) / 2]));
-    const bodies = [...this.items.values()].filter((i) => i.obj.geometry && i.root.visible).map((i) => this.bounds([i.obj.id]));
-    let second: Pose | null = null; // flat, but inside something like a frame or a housing
+    const bodies = [...this.items.values()]
+      .filter((i) => (i.obj.geometry || i.obj.magazine) && i.root.visible)
+      .map((i) => this.bounds([i.obj.id]));
+    let second: { at: Vector3; on: number } | null = null; // flat, but inside something like a frame or a housing
     for (const [dx, dy] of places) {
-      const [x, y] = [x0 + dx, y0 + dy];
-      const pose = { x, y, z: this.heightAt(x, y), u: 0, v: 0, w: 0 };
-      const flat = corners.every(([cx, cy]) => Math.abs(this.heightAt(x + (cx as number), y + (cy as number)) - pose.z) < 0.5);
+      const place = this.surfaceAt(x0 + dx, y0 + dy);
+      const { x, y, z } = place.at;
+      const flat = corners.every(([cx, cy]) => {
+        return Math.abs(this.surfaceAt(x + (cx as number), y + (cy as number)).at.z - z) < 0.5;
+      });
       if (!flat) continue;
       const room = new Box3(
-        new Vector3(x - sizeX / 2, y - sizeY / 2, pose.z + 0.5),
+        new Vector3(x - sizeX / 2, y - sizeY / 2, z + 0.5),
         new Vector3(x + sizeX / 2, y + sizeY / 2, 1e6),
       );
-      if (!bodies.some((b) => b.intersectsBox(room))) return pose;
-      second ??= pose;
+      if (!bodies.some((b) => b.intersectsBox(room))) return place;
+      second ??= place;
     }
-    return second ?? { x: x0, y: y0, z: this.heightAt(x0, y0), u: 0, v: 0, w: 0 };
+    return second ?? this.surfaceAt(x0, y0);
   }
 
   /** Show everything if this new object is not completely in the picture. */
@@ -531,10 +541,12 @@ export class Viewport {
     if (!inside) this.fit();
   }
 
-  /** Upper side of what stands there, 0 = floor. */
-  private heightAt(x: number, y: number): number {
+  /** Upper side of what stands there, or the floor. */
+  private surfaceAt(x: number, y: number): { at: Vector3; on: number } {
     this.raycaster.set(new Vector3(x, y, 50_000), new Vector3(0, 0, -1));
-    return Math.round((this.cast(true)?.hit.point.z ?? 0) * 1000) / 1000;
+    const found = this.cast(true);
+    const z = Math.round((found?.hit.point.z ?? 0) * 1000) / 1000;
+    return { at: new Vector3(x, y, z), on: found?.id ?? WORLD };
   }
 
   private updateShadow(): void {

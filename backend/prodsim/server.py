@@ -140,6 +140,7 @@ class Simulator:
 
     def status_message(self) -> dict[str, Any]:
         engine, link = self.engine, self.engine.link
+        lost = link.lost
         return {
             "type": "status",
             "live": engine.live,
@@ -147,10 +148,12 @@ class Simulator:
             "period": round(engine.period * 1000, 1),
             "work": round(engine.work * 1000, 1),
             "note": self.stand_in.note if self.stand_in else self._note,
+            "plc": engine.plc_seen,
             "ads": {
                 "online": link.online,
                 "steps": [asdict(s) for s in link.steps],
                 "duration": round(link.duration * 1000, 1),
+                "lost": lost and {"time": round(lost[0], 1), "text": lost[1]},
                 "errors": link.errors(),
                 "raw": {i: round(v, 4) for i, v in engine.raw.items()},
             },

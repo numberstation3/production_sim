@@ -1,4 +1,4 @@
-import { type Object3D, type Mesh } from "three";
+import { type BufferGeometry, type Object3D, type Mesh } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Face } from "../types";
 
@@ -7,6 +7,9 @@ interface Info {
   nodes: { name: string; parent: number; mesh: number | null }[];
   faces: Face[][]; // by mesh
 }
+
+/** Surfaces of the bodies. Not in userData: three.js would copy that for every single object. */
+export const facesOf = new WeakMap<BufferGeometry, Face[]>();
 
 /** An imported file. Node k of its tree is the three.js object with the name n<k>. */
 export class Asset {
@@ -20,7 +23,9 @@ export class Asset {
       if (mesh === null) return;
       // the triangles are the object itself or its direct child
       for (const m of [o, ...o.children]) {
-        if ((m as Mesh).isMesh && !/^n\d+$/.test(m === o ? "" : m.name)) m.userData.faces = info.faces[mesh];
+        if ((m as Mesh).isMesh && !/^n\d+$/.test(m === o ? "" : m.name)) {
+          facesOf.set((m as Mesh).geometry, info.faces[mesh] ?? []);
+        }
       }
     });
   }
@@ -34,6 +39,10 @@ export class Asset {
     copy.quaternion.identity();
     copy.scale.set(1, 1, 1);
     return copy;
+  }
+
+  dispose(): void {
+    this.root.traverse((o) => (o as Partial<Mesh>).geometry?.dispose());
   }
 
   /** The node is an assembly that can be split. */
@@ -66,3 +75,13 @@ export function loadAsset(id: string): Promise<Asset> {
 }
 
 export const loadedAsset = (id: string) => loaded.get(id);
+
+/** Forget all other files: each new dimension of a robot brings new bodies, and projects can be large. */
+export function keepAssets(used: Set<string>): void {
+  for (const [id, asset] of loaded) {
+    if (used.has(id)) continue;
+    asset.dispose();
+    loaded.delete(id);
+    loading.delete(id);
+  }
+}

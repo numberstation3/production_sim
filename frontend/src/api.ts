@@ -41,8 +41,8 @@ export const api = {
 
   insertTemplate: (kind: string, params: Params, parent: number, pose: Pose | null) =>
     post<number>("objects/template", { kind, params, parent, pose }),
-  insertAsset: (asset: string, split: "one" | "parts", pose: Pose) =>
-    post<number>("objects/asset", { asset, split, pose }),
+  insertAsset: (asset: string, split: "one" | "parts", parent: number, pose: Pose) =>
+    post<number>("objects/asset", { asset, split, parent, pose }),
   /** Nested fields are merged, so only the changed ones are needed. */
   patch: (id: number, changes: object, keepWorld = false) =>
     request<null>("PATCH", `objects/${id}?keep_world=${keepWorld}`, changes),

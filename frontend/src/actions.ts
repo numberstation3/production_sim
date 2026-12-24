@@ -1,9 +1,9 @@
-import { Box3, type Matrix4 } from "three";
+import { Box3, Matrix4 } from "three";
 import { api } from "./api";
-import { matrixToPose, poseToMatrix, subtree } from "./math";
+import { matrixToPose, poseToMatrix, subtree, ZERO } from "./math";
 import { Playback } from "./motion";
 import { get, layoutNow, type Pick, run, set, toast } from "./store";
-import type { Geometry, Obj, Params, Template } from "./types";
+import { type Geometry, type Obj, type Params, type Pose, type Template, type Vec3, WORLD } from "./types";
 import { loadAsset } from "./viewport/assets";
 import type { Viewport } from "./viewport/Viewport";
 
@@ -13,10 +13,48 @@ export const setViewport = (v: Viewport | null) => {
 };
 export const getViewport = () => viewport;
 
+interface Place {
+  parent: number;
+  pose: Pose;
+}
+
+/** The parts of a magazine come and go, so the magazine itself carries what stands on them. */
+const carrier = (id: number) => get().byId.get(id)?.stock_of ?? id;
+
+/** A free place in the view for a new object. It belongs to what it stands on and moves with it.
+ *  foot: the point of the object that stands there. */
+export function freePlace(size: [number?, number?] = [], foot: Vec3 = [0, 0, 0]): Place {
+  const found = viewport?.freePlace(...size);
+  if (!found) return { parent: WORLD, pose: ZERO };
+  const world = new Matrix4().setPosition(found.at.x - foot[0], found.at.y - foot[1], found.at.z - foot[2]);
+  const parent = carrier(found.on);
+  const frame = layoutNow().get(parent);
+  return { parent, pose: matrixToPose(frame ? frame.clone().invert().multiply(world) : world) };
+}
+
+/** Robot for a new gripper: the selected one or the only one without anything on its flange. */
+function robotWithoutTool(): { robot: Obj; flange: number } | undefined {
+  const { scene, templates, selection } = get();
+  const free = scene.objects.flatMap((robot) => {
+    const use = robot.template;
+    const flange = use?.ids.at(-1);
+    if (!flange || !templates.find((t) => t.kind === use?.kind)?.tc_type) return [];
+    return scene.objects.some((o) => o.parent === flange) ? [] : [{ robot, flange }];
+  });
+  return free.find((f) => f.robot.template?.ids.includes(selection ?? WORLD)) ?? (free.length === 1 ? free[0] : undefined);
+}
+
 export async function insertTemplate(t: Template, params: Params): Promise<void> {
-  const pose = viewport?.insertPose(...(t.sketch?.size ?? [])) ?? null;
+  const place = t.kind === "gripper" ? robotWithoutTool() : undefined;
+  if (place) {
+    const id = await run(api.insertTemplate(t.kind, params, place.flange, ZERO));
+    if (id !== undefined) toast(`Der Greifer sitzt am Flansch von „${place.robot.name}“`);
+    added(id);
+    return;
+  }
   // the origin of a table is its top, so it brings its own height
-  added(await run(api.insertTemplate(t.kind, params, 0, t.kind === "table" ? null : pose)));
+  const { parent, pose } = t.kind === "table" ? { parent: WORLD, pose: null } : freePlace(t.sketch?.size);
+  added(await run(api.insertTemplate(t.kind, params, parent, pose)));
 }
 
 /** Select a new object and make sure that it is in the picture. */
@@ -58,10 +96,11 @@ export async function surfacePicked(pick: Pick, frame: Matrix4, hit: number): Pr
       toast("Bitte eine Fläche an einem anderen Objekt wählen", true);
       return;
     }
-    const parent = worlds.get(hit);
-    if (!parent) return;
-    const pose = matrixToPose(parent.clone().invert().multiply(frame));
-    await run(api.patch(o.id, { parent: hit, pose }));
+    const parent = carrier(hit);
+    const base = worlds.get(parent);
+    if (!base) return;
+    const pose = matrixToPose(base.clone().invert().multiply(frame));
+    await run(api.patch(o.id, { parent, pose }));
   } else {
     await run(api.moveOrigin(o.id, matrixToPose(own.clone().invert().multiply(frame)), pick.use === "axis"));
   }

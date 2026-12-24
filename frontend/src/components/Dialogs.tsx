@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { added, getViewport, insertTemplate } from "../actions";
+import { added, freePlace, insertTemplate } from "../actions";
 import { api, type ImportResult } from "../api";
 import { useLoaded } from "../hooks";
 import { templateIcon } from "../kinds";
 import { ZERO } from "../math";
 import { run, set, toast, useStore } from "../store";
-import type { AdsConfig, Step, Template } from "../types";
+import { type AdsConfig, type Step, type Template, type Vec3, WORLD } from "../types";
 import { Button, Check, NumberField, Segmented, TextField } from "./fields";
 import { Icon, type IconName } from "./icons";
 import { defaults, ParamForm } from "./ParamForm";
@@ -201,6 +201,11 @@ function Ads() {
             {ads.enabled && status.steps.map((s) => <Diagnosis key={s.title} step={s} />)}
             {!ads.enabled && <li className="hint">Ausgeschaltet. Die Achsen lassen sich von Hand bewegen.</li>}
           </ol>
+          {ads.enabled && status.lost && (
+            <p className="hint">
+              Letzte Unterbrechung um {new Date(status.lost.time * 1000).toLocaleTimeString("de-DE")}: {status.lost.text}
+            </p>
+          )}
           {status.online && (
             <p className="hint">
               Datenaustausch {status.duration.toFixed(1)} ms, Simulation {work.toFixed(1)} ms, alle {period.toFixed(1)} ms
@@ -323,6 +328,7 @@ function Import({ file }: { file: File }) {
   useEffect(() => {
     let valid = true;
     setResult(null);
+    setProblem("");
     api.importFile(file, scale).then(
       (r) => valid && setResult(r),
       (e: Error) => valid && setProblem(e.message),
@@ -335,11 +341,11 @@ function Import({ file }: { file: File }) {
   const insert = async () => {
     if (!result) return;
     const { min, max } = result;
-    const at = getViewport()?.insertPose(max[0] - min[0], max[1] - min[1]) ?? ZERO;
     // the middle of the lower side comes to the place in the view
-    const pose = { ...at, x: at.x - (min[0] + max[0]) / 2, y: at.y - (min[1] + max[1]) / 2, z: at.z - min[2] };
+    const middle: Vec3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, min[2]];
+    const free = place === "view" ? freePlace([max[0] - min[0], max[1] - min[1]], middle) : { parent: WORLD, pose: ZERO };
     close();
-    const id = await run(api.insertAsset(result.asset, split, place === "view" ? pose : ZERO));
+    const id = await run(api.insertAsset(result.asset, split, free.parent, free.pose));
     if (id === undefined) return;
     added(id);
     if (result.triangles > 400_000) {
@@ -389,7 +395,7 @@ function Import({ file }: { file: File }) {
         label="Lage"
         value={place}
         options={[
-          ["view", "in der Bildmitte", "Auf dem, was dort steht"],
+          ["view", "in der Bildmitte", "Auf dem, was dort steht, und daran befestigt"],
           ["file", "Koordinaten der Datei", "Nullpunkt der Datei im Nullpunkt der Welt"],
         ]}
         onChange={setPlace}

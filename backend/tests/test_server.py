@@ -323,8 +323,15 @@ def test_choices_for_links(client, browser, twincat):
     browser.until(lambda b: b.messages["status"]["ads"]["steps"][3]["state"] == "ok")
     assert client.get("/api/ads/axes").json() == [{"id": 1, "name": "Förderer", "unit": "mm"}]
     assert client.get("/api/ads/symbols").json() == [{"name": "MAIN.bLight", "type": "BOOL", "comment": ""}]
+    plc = twincat[1]
+    plc.change_program()
+    browser.until(lambda b: b.messages["status"]["ads"]["lost"])
+    lost = browser.messages["status"]["ads"]["lost"]
+    assert lost["text"] == "Das SPS-Programm wurde geändert"
+    assert abs(lost["time"] - time.time()) < 5
     client.patch("/api/scene", json={"ads": {"enabled": False}})
     browser.until(lambda b: not b.messages["status"]["ads"]["online"])
+    browser.until(lambda b: b.messages["status"]["ads"]["lost"] is None)
     assert client.get("/api/ads/axes").json() == []
     assert client.get("/api/ads/symbols").status_code == 400
 

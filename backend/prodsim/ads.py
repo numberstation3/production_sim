@@ -25,7 +25,7 @@ from pyads import ADSError, pyads_ex
 from pyads.structs import AmsAddr, SAmsNetId
 
 from . import plcif
-from .model import AdsConfig, AxisLink, Scene
+from .model import AdsConfig, AxisLink, Obj, Scene
 from .sim import Command, PlcData
 
 log = logging.getLogger(__name__)
@@ -43,7 +43,16 @@ SUM_MAX = 500  # commands in one request, recommendation of Beckhoff
 
 ERR_NO_PORT = (6, 7)  # target port or target computer not found
 ERR_NOT_SUPPORTED = (0x701, 0x702)  # service or index group
+ERR_DEVICE = range(0x700, 0x740)  # the target has refused a request, the connection is fine
 ERR_NO_SYMBOL = 0x710
+
+CHANGED = "Das SPS-Programm wurde geändert"
+REASONS = {  # of an interruption, all other errors keep the text of pyads
+    0x006: "Der ADS-Port ist nicht mehr da, TwinCAT oder die SPS wurde angehalten",
+    0x007: "Der Router von TwinCAT findet die Laufzeit nicht mehr",
+    0x711: CHANGED,
+    0x745: "TwinCAT hat nicht rechtzeitig geantwortet",
+}
 
 # ADST_... -> struct format
 NUMBERS = {33: "?", 16: "b", 17: "B", 2: "h", 18: "H", 3: "i", 19: "I", 20: "q", 21: "Q", 4: "f", 5: "d"}
@@ -256,13 +265,14 @@ class NcPart:
         self.objects: list[int] = []
         self._items: list[tuple[int, int, int]] = []
         by_name = {a.name.lower(): a for a in self.axes}
-        by_id = {a.id: a for a in self.axes}
-        for oid, link in _links(scene, "nc"):
-            axis = by_name.get(link.name.lower()) or by_id.get(link.axis_id)
+        for o, link in _links(scene, "nc"):
+            axis = by_name.get(link.name.lower())
             if axis is None:
-                self.errors[oid] = f"NC-Achse „{link.name or link.axis_id}“ gibt es nicht"
+                self.errors[o.id] = (
+                    f"NC-Achse „{link.name}“ gibt es nicht" if link.name else _nothing_chosen(o)
+                )
                 continue
-            self.objects.append(oid)
+            self.objects.append(o.id)
             self._items.append((NC_AXIS_STATE + axis.id, 0x10002 if link.actual else 0x0A, 8))
 
     def read(self) -> dict[int, float]:
@@ -281,16 +291,16 @@ class PlcPart:
         self._version = _version(target)
         self._cycle = 0
         self.errors: dict[int, str] = {}  # by object
-        self.size = 0  # number of objects in the PLC, 0 = the program has no GVL_Sim
+        self.size = 0  # number of objects in the PLC, 0 = the program has no GVL_Sim that fits
+        self.outdated = False  # GVL_Sim has another layout, only the single variables are used
         self._written: dict[int, bytes] = {}  # by handle
         gvl = scene.ads.gvl
         ctrl, array = target.symbol(f"{gvl}.stCtrl"), target.symbol(f"{gvl}.aObj")
         if ctrl and array:
-            if ctrl.size != plcif.CTRL.itemsize or array.size % plcif.OBJ.itemsize:
-                raise LinkError(
-                    f"{gvl} ist anders aufgebaut, als der Simulator es erwartet",
-                    "Bitte die Bausteine aus dem Ordner plc/Sim neu in das SPS-Projekt übernehmen.",
-                )
+            row = target.symbol(f"{gvl}.aObj[1]")
+            sizes = (ctrl.size, row.size if row else 0)
+            self.outdated = sizes != (plcif.CTRL.itemsize, plcif.OBJ.itemsize)
+        if ctrl and array and not self.outdated:
             self.size = array.size // plcif.OBJ.itemsize
             self._ctrl = target.handle(f"{gvl}.stCtrl")
             self._array = target.handle(f"{gvl}.aObj")
@@ -302,16 +312,21 @@ class PlcPart:
                     )
 
         self._axes: list[tuple[int, int, struct.Struct]] = []  # object, handle, format
-        for oid, link in _links(scene, "plc"):
-            if link.name and (kind := self._number(oid, link.name)):
-                self._axes.append((oid, target.handle(link.name), kind))
+        for o, link in _links(scene, "plc"):
+            if not link.name:
+                self.errors[o.id] = _nothing_chosen(o)
+            elif kind := self._number(o.id, link.name):
+                self._axes.append((o.id, target.handle(link.name), kind))
         self._outputs: dict[int, tuple[int, bool]] = {}  # sensor -> handle, inverted
+        owner: dict[str, Obj] = {}  # variable -> its sensor
         for o in scene.objects:
-            if o.sensor and o.sensor.symbol and (kind := self._number(o.id, o.sensor.symbol)):
-                if kind.size == 1:
-                    self._outputs[o.id] = (target.handle(o.sensor.symbol), o.sensor.invert)
-                else:
-                    self.errors[o.id] = f"SPS-Variable „{o.sensor.symbol}“ ist kein BOOL"
+            if not o.sensor or not o.sensor.symbol:
+                continue
+            other = owner.setdefault(o.sensor.symbol.lower(), o)
+            if other is not o:
+                self.errors[o.id] = f"SPS-Variable „{o.sensor.symbol}“ gehört schon zu „{other.name}“"
+            elif self._writable(o.id, o.sensor.symbol):
+                self._outputs[o.id] = (target.handle(o.sensor.symbol), o.sensor.invert)
 
     def _number(self, oid: int, name: str) -> struct.Struct | None:
         s = self.target.symbol(name)
@@ -326,11 +341,29 @@ class PlcPart:
             return None
         return kind
 
+    def _writable(self, oid: int, name: str) -> bool:
+        kind = self._number(oid, name)
+        if kind is None:
+            return False
+        if kind.size != 1:
+            self.errors[oid] = f"SPS-Variable „{name}“ ist kein BOOL"
+            return False
+        # A constant refuses it. Without this test every cycle would break the connection.
+        handle = self.target.handle(name)
+        try:
+            self.target.sum_write([(SYM_VALUE, handle, self.target.read(SYM_VALUE, handle, 1))])
+        except ADSError as e:
+            if e.err_code not in ERR_DEVICE:
+                raise
+            self.errors[oid] = f"SPS-Variable „{name}“ lässt sich nicht beschreiben"
+            return False
+        return True
+
     def read(self) -> tuple[dict[int, float], PlcData | None]:
         """Values of the linked variables by object, and the commands of GVL_Sim."""
         self._cycle += 1
         if self._version is not None and self._cycle % 100 == 0 and _version(self.target) != self._version:
-            raise LinkError("Das SPS-Programm wurde geändert")
+            raise LinkError(CHANGED)
         items = [(SYM_VALUE, handle, kind.size) for _, handle, kind in self._axes]
         if self.size:
             items.append((SYM_VALUE, self._ctrl, plcif.CTRL.itemsize))
@@ -376,10 +409,13 @@ def _version(target: Target) -> int | None:
         raise
 
 
-def _links(scene: Scene, source: str) -> list[tuple[int, AxisLink]]:
-    return [
-        (o.id, o.axis.link) for o in scene.objects if o.axis and o.axis.link and o.axis.link.source == source
-    ]
+def _links(scene: Scene, source: str) -> list[tuple[Obj, AxisLink]]:
+    linked = [(o, o.axis.link) for o in scene.objects if o.axis and o.axis.link]
+    return [(o, link) for o, link in linked if link.source == source]
+
+
+def _nothing_chosen(o: Obj) -> str:
+    return f"Für „{o.name}“ ist noch nichts ausgewählt"
 
 
 # ---------------------------------------------------------------------- link
@@ -401,6 +437,8 @@ class Link:
         self._nc: NcPart | None = None
         self._plc: PlcPart | None = None
         self._broken = False
+        self._since = 0.0  # time when the connection was made
+        self.lost: tuple[float, str] | None = None  # last interruption: time of day and reason
         self._lock = threading.Lock()  # for the parts and their requests
         self._wake = threading.Event()
         self._stop = False
@@ -413,10 +451,13 @@ class Link:
         """Take over a changed scene. Axes and variables are only looked up if they changed."""
         needs = _needs(scene)
         if needs != self._needs:
+            if needs[0] != self._needs[0]:
+                self.lost = None  # it was another connection
             self._scene, self._needs = scene.model_copy(deep=True), needs
             self._wake.set()
 
     def reconnect(self) -> None:
+        self.lost = None
         self._broken = True
         self._wake.set()
 
@@ -486,8 +527,10 @@ class Link:
 
     def _lost(self, e: Exception) -> None:
         log.warning("ADS connection lost: %s", e)
+        self.lost = (time.time(), _reason(e))
         self._broken = True
-        self._wake.set()
+        if time.monotonic() - self._since > RETRY:
+            self._wake.set()  # else the error may come again at once, so do not hurry
 
     # ------------------------------------------------ worker
 
@@ -502,6 +545,8 @@ class Link:
             steps = list(self.steps) if self._conn else _steps()
             if cfg.enabled:
                 try:
+                    if self._conn is None:
+                        self._since = time.monotonic()
                     self._connect(scene, needs != looked_up, steps)
                     looked_up = needs
                 except ERRORS as e:
@@ -538,6 +583,11 @@ class Link:
             setattr(self, name, part)
         if old is not None:
             old.target.close()
+
+
+def _reason(e: Exception) -> str:
+    """Why the connection was lost, for the user."""
+    return REASONS.get(getattr(e, "err_code", 0)) or str(e).removeprefix("ADSError: ").rstrip(". ")
 
 
 def _needs(scene: Scene) -> tuple:
@@ -642,10 +692,14 @@ def _look_up_plc(scene: Scene, step: Step) -> PlcPart | None:
         step.set("info", f"Auf Port {cfg.plc_port} läuft kein SPS-Programm")
         return None
     text = {5: "SPS läuft", 6: "SPS ist gestoppt"}.get(state, f"SPS im Zustand {state}")
+    hint = ""
     if part.size:
         text += f", {cfg.gvl} mit {part.size} Objekten"
+    elif part.outdated:
+        text += f", aber {cfg.gvl} ist anders aufgebaut, als der Simulator es erwartet"
+        hint = "Bitte die Bausteine aus dem Ordner plc/Sim neu in das SPS-Projekt übernehmen."
     else:
         text += f", aber ohne {cfg.gvl}. Zum Anhängen und für Sensoren die Bausteine aus plc/Sim einbinden"
-    kind = "error" if part.errors else "ok" if part.size else "info"
-    step.set(kind, ". ".join([text, *part.errors.values()]))
+    kind = "error" if part.errors or part.outdated else "ok" if part.size else "info"
+    step.set(kind, ". ".join([text, *part.errors.values()]), hint)
     return part

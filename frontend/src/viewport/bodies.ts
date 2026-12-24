@@ -21,7 +21,7 @@ import {
 } from "three";
 import { poseToMatrix } from "../math";
 import type { Face, Geometry, Magazine, Obj, Sensor } from "../types";
-import { loadAsset, loadedAsset } from "./assets";
+import { facesOf, loadAsset, loadedAsset } from "./assets";
 
 export type Look = "normal" | "selected" | "collision";
 
@@ -90,6 +90,14 @@ export function setDetect(body: Object3D, on: boolean): void {
 export const bodyKey = (o: Obj) =>
   JSON.stringify([o.geometry, o.sensor && [o.sensor.type, o.sensor.length, o.sensor.size, o.sensor.removes], o.magazine]);
 
+/** Free the memory on the graphics card. The triangles of a file stay, all its copies share them. */
+export function disposeBody(body: Object3D): void {
+  body.traverse((o) => {
+    if (o instanceof AxesHelper) o.dispose();
+    else if (!o.userData.file) (o as Partial<Mesh>).geometry?.dispose();
+  });
+}
+
 export function buildBody(o: Obj, changed: () => void): Object3D {
   const group = new Group();
   if (o.geometry) group.add(geometryBody(o.geometry, changed));
@@ -111,6 +119,7 @@ function geometryBody(g: Geometry, changed: () => void): Object3D {
     const node = loadedAsset(g.asset)?.node(g.node);
     if (!node) return;
     node.traverse((o) => {
+      o.userData.file = true;
       if ((o as Mesh).isMesh) {
         o.userData.color = g.color;
         o.castShadow = o.receiveShadow = true;
@@ -138,7 +147,8 @@ function geometryBody(g: Geometry, changed: () => void): Object3D {
 function solid(geometry: BufferGeometry, color: string | null, faces: Face[]): Object3D {
   const mesh = new Mesh(geometry);
   mesh.castShadow = mesh.receiveShadow = true;
-  mesh.userData = { color: color ?? DEFAULT, faces };
+  mesh.userData.color = color ?? DEFAULT;
+  facesOf.set(geometry, faces);
   const lines = new LineSegments(new EdgesGeometry(geometry, 30));
   lines.userData.edge = true;
   lines.raycast = () => {};

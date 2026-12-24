@@ -450,6 +450,7 @@ function useLinkNames(source: AxisLink["source"] | "none"): string[] {
   const online = useStore((s) => s.status.ads.online);
   return useLoaded(
     async () => {
+      if (!online) return [];
       if (source === "nc") return (await api.axes()).map((a) => a.name);
       if (source === "plc") return (await api.symbols()).map((s) => s.name);
       return [];
@@ -568,7 +569,7 @@ function AxisSection({ o, axis, patch, isPart }: { o: Obj; axis: Axis; patch: Pa
           ["nc", "NC-Achse"],
           ["plc", "SPS-Variable"],
         ]}
-        onChange={(s) => change({ link: s === "none" ? null : { source: s, name: "", axis_id: 0, actual: true } })}
+        onChange={(s) => change({ link: s === "none" ? null : { source: s, name: "", actual: true } })}
       />
       {axis.link && (
         <>
@@ -627,7 +628,11 @@ function SensorSection({ o, patch }: { o: Obj; patch: Patch }) {
   const online = useStore((st) => st.status.ads.online);
   const error = useStore((st) => st.status.ads.errors[o.id]);
   const types = usePartTypes();
-  const symbols = useLoaded(async () => (await api.symbols()).filter((x) => x.type === "BOOL").map((x) => x.name), [], [online]);
+  const symbols = useLoaded(
+    async () => (online ? await api.symbols() : []).filter((x) => x.type === "BOOL").map((x) => x.name),
+    [],
+    [online],
+  );
   const change = (changes: object) => patch({ sensor: changes });
   return (
     <Section title="Sensor" onRemove={() => patch({ sensor: null })}>
@@ -655,8 +660,18 @@ function SensorSection({ o, patch }: { o: Obj; patch: Patch }) {
           ))}
         </div>
       )}
-      <TypeList label="reagiert auf" all="alle Teile" value={s.types} types={types} onChange={(t) => change({ types: t })} />
-      <Check value={s.removes} onChange={(removes) => change({ removes })} title="Das ganze Produkt verschwindet, seine Teile sind wieder frei für die Magazine">
+      <TypeList
+        label="reagiert auf"
+        all={s.removes ? "alle Teile aus Magazinen" : "alles"}
+        value={s.types}
+        types={types}
+        onChange={(t) => change({ types: t })}
+      />
+      <Check
+        value={s.removes}
+        onChange={(removes) => change({ removes })}
+        title="Das ganze Produkt verschwindet, seine Teile sind wieder frei für die Magazine. Andere Objekte, zum Beispiel ein Werkstückträger, bleiben stehen, solange ihr Typ nicht ausgewählt ist."
+      >
         Teilesenke: erkannte Teile aus der Szene nehmen
       </Check>
       <TextField
@@ -843,7 +858,7 @@ function LiveValues({ o }: { o: Obj }) {
   const s = useState3D(o.id);
   const byId = useStore((st) => st.byId);
   const live = useStore((st) => st.status.live && !st.playback); // a recording cannot be changed
-  const hasPlc = useStore((st) => st.status.ads.steps[3]?.state === "ok" && st.status.ads.online);
+  const hasPlc = useStore((st) => st.status.plc);
   const targets = useObjects("nichts (loslassen)", new Set([o.id]));
   const axes = useTemplateAxes(o);
   const flange = flangeNow(useFlangeIds(o));

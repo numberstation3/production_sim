@@ -83,13 +83,12 @@ Am Ende steht ein Roboter mit Greifer auf einem Tisch und bewegt ein Teil. Das g
 
 1. Oben links auf den Projektnamen klicken, einen Namen eingeben, **Anlegen**.
 2. **Einfügen → Arbeitstisch**, die Maße übernehmen.
-3. **Einfügen → Roboter, Delta, SCARA …** und **6-Achs-Roboter** wählen. Die Maße heißen wie in TwinCAT, die Skizze zeigt sie. Mit **Einfügen** bestätigen.
-4. Beim Roboter **Auf Fläche setzen** drücken und die Tischplatte anklicken. Er steht dann in deren Mitte und ist am Tisch befestigt.
-5. **Einfügen → Parallelgreifer**. Rechts bei **befestigt an** die Achse `A6` wählen, das ist der Flansch. Dann X, Y und Z auf 0 setzen: Der Greifer sitzt am Flansch.
-6. Den Roboter anklicken und unter **Achsen von Hand bewegen** A3 und A5 auf 90 stellen. Der Greifer zeigt nach unten.
-7. **Einfügen → Quader**. Er steht für ein Teil. Eigene Teile kommen genauso leicht dazu: STEP- oder STL-Datei in die Ansicht ziehen.
-8. Oben auf **Live** schalten, den Quader anklicken und unter **Von Hand anhängen an** den `Greifer` wählen.
-9. Den Roboter anklicken und A1 bewegen. Der Quader fährt mit.
+3. **Einfügen → Roboter, Delta, SCARA …** und **6-Achs-Roboter** wählen. Die Maße heißen wie in TwinCAT, die Skizze zeigt sie. Mit **Einfügen** bestätigen. Der Roboter steht danach auf dem Tisch und ist dort befestigt.
+4. **Einfügen → Parallelgreifer**. Er sitzt sofort am Flansch des Roboters.
+5. Den Roboter anklicken und unter **Achsen von Hand bewegen** A3 und A5 auf 90 stellen. Der Greifer zeigt nach unten.
+6. **Einfügen → Quader**. Er steht für ein Teil. Eigene Teile kommen genauso leicht dazu: STEP- oder STL-Datei in die Ansicht ziehen.
+7. Oben auf **Live** schalten, den Quader anklicken und unter **Von Hand anhängen an** den `Greifer` wählen.
+8. Den Roboter anklicken und A1 bewegen. Der Quader fährt mit.
 
 ![Die erste eigene Zelle: Der Quader hängt am Greifer](bilder/erste_zelle.png)
 
@@ -129,7 +128,7 @@ Die Dateien aus `plc/Sim` in das SPS-Projekt übernehmen und `FB_SimLink` aufruf
 | Begriff | Bedeutung |
 |---|---|
 | Objekt | Alles in der Szene. Hat Nummer, Namen, Lage und je nach Bedarf Körper, Achse, Sensor, Magazin, Montageprüfung |
-| Nummer | Index in `GVL_Sim.aObj`. Wird nie neu vergeben, auch nicht nach dem Löschen |
+| Nummer | Index in `GVL_Sim.aObj`. Wird auch nach dem Löschen nicht neu vergeben. Ausnahme sind Teile in Magazinen: Ihre Nummer nennt das Magazin der SPS erst im Betrieb |
 | `AttachedTo` | Nummer des Objekts, an dem ein Teil hängen soll |
 | Aufbau | Die Zelle, wie sie unter **Bearbeiten** steht. **Zurücksetzen** stellt sie wieder her |
 | Kinematik | Roboter oder Maschine aus mehreren Achsen, die zusammen einen Flansch bewegen |
@@ -137,4 +136,4 @@ Die Dateien aus `plc/Sim` in das SPS-Projekt übernehmen und `FB_SimLink` aufruf
 | MCS | Maschinenkoordinatensystem einer Kinematik, Bezug der TwinCAT-Transformation |
 | Flansch | Letztes Objekt einer Kinematik. Daran hängt der Greifer |
 | Teiletyp | Gleiche Teile haben denselben Typ, zum Beispiel alle Platinen eines Trays |
-| Teilesenke | Sensor, der erkannte Produkte aus der Szene nimmt |
+| Teilesenke | Sensor, der erkannte Produkte aus der Szene nimmt. Ein Werkstückträger bleibt dabei stehen |

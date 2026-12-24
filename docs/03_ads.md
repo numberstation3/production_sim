@@ -100,11 +100,15 @@ Das Fenster zeigt vier Schritte. Der erste mit einem Warnzeichen ist die Ursache
 | Der Router antwortet, kennt aber die AmsNetId … nicht | falsche AmsNetId der Laufzeit, oder die Usermode-Runtime läuft nicht | AmsNetId im Fenster der Runtime ablesen. War die übliche beim Start belegt, zählt die Runtime das zweite Byte hoch, zum Beispiel `199.5.42.250.1.1` |
 | Keine NC gefunden | Config-Modus oder keine NC-Konfiguration | Konfiguration aktivieren, Run-Modus |
 | NC-Achse „…“ gibt es nicht | Name weicht ab oder die Achse ist deaktiviert | Achse aus der Liste neu auswählen |
+| Für „…“ ist noch nichts ausgewählt | Als Quelle ist NC-Achse oder SPS-Variable eingestellt, aber der Name fehlt | Achse oder Variable auswählen, oder auf **Handbetrieb** stellen |
 | Auf Port 851 läuft kein SPS-Programm | SPS nicht geladen, oder das Projekt hat einen anderen Port | Port im SPS-Projekt nachsehen |
 | SPS läuft, aber ohne GVL_Sim | Die Bausteine aus `plc/Sim` fehlen im Projekt | [`04_sps.md`](04_sps.md) §1 |
-| GVL_Sim ist anders aufgebaut … | Bausteine und Simulator haben verschiedene Stände | `plc/Sim` neu übernehmen |
+| … GVL_Sim ist anders aufgebaut … | Bausteine und Simulator haben verschiedene Stände. NC-Achsen und einzelne Variablen laufen weiter, Anhängen und Zustände nicht | `plc/Sim` neu übernehmen |
+| SPS-Variable „…“ gibt es nicht | Name weicht ab, oder das Programm ist nicht geladen | Variable aus der Liste neu auswählen |
+| SPS-Variable „…“ gehört schon zu „…“ | Zwei Sensoren sollen dieselbe Variable schreiben | jedem Sensor eine eigene Variable geben |
+| SPS-Variable „…“ lässt sich nicht beschreiben | Ein Sensor soll zum Beispiel in eine Konstante schreiben | andere Variable wählen |
 
-Reißt die Verbindung ab, bleibt alles stehen, wo es ist. Der Simulator verbindet sich alle zwei Sekunden neu. Nach **Activate Configuration** oder einem Online-Change sucht er Achsen und Variablen von selbst neu.
+Reißt die Verbindung ab, bleibt alles stehen, wo es ist. Der Simulator verbindet sich alle zwei Sekunden neu. Zeit und Grund der letzten Unterbrechung stehen unter den vier Schritten. Nach **Activate Configuration** oder einem Online-Change sucht er Achsen und Variablen von selbst neu.
 
 ## 5. NC-Achsen verknüpfen
 

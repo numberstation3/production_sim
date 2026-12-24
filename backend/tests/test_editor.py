@@ -276,6 +276,89 @@ def test_magazine_keeps_numbered_parts(ed):
     assert ed.scene.objects == []
 
 
+def test_numbers_of_magazine_parts_are_used_again(ed, workspace):
+    """The PLC has only 500 numbers, they must not run out while trays are tried out."""
+
+    def parts():
+        return {o.id for o in ed.scene.objects if o.stock_of}
+
+    def tray():
+        params = {"nx": 5, "ny": 2}
+        return ed.insert_template("magazine", params), {
+            "magazine": {"geometry": box().model_dump(), "pool": 10}
+        }
+
+    first, changes = tray()
+    ed.patch(first, changes)
+    numbers = parts()
+    assert len(numbers) == 10
+    ed.delete([first])
+    assert ed.scene.spare == sorted(numbers)
+    part = add(ed)
+    assert part not in numbers  # the PLC program knows such an object by its number
+    ed = Editor(workspace.open("Test"))
+    second, changes = tray()
+    ed.patch(second, changes)
+    assert parts() == numbers and ed.scene.spare == []
+    copy = ed.duplicate(second)
+    assert len(parts()) == 20
+    highest = ed.scene.next_id
+    for _ in range(3):
+        ed.delete([copy])
+        copy = ed.duplicate(second)
+    assert ed.scene.next_id == highest + 3  # only the trays themselves took new numbers
+
+
+def test_nothing_hangs_on_a_magazine_part_in_the_layout(ed):
+    """The parts come and go, only the PLC attaches something to them."""
+    mag = ed.insert_template("magazine", {})
+    ed.patch(mag, {"magazine": {"geometry": box().model_dump()}})
+    part = next(o.id for o in ed.scene.objects if o.stock_of)
+    other = add(ed)
+    with pytest.raises(ValueError, match="aus einem Magazin"):
+        ed.patch(other, {"parent": part})
+    ed.patch(other, {"parent": mag})
+
+
+def test_numbers_of_magazine_parts_after_undo_and_redo(ed):
+    mag = ed.insert_template("magazine", {})
+    for pool in (4, 2, 5):
+        ed.patch(mag, {"magazine": {"geometry": box().model_dump(), "pool": pool}})
+        ed._last = ("", 0.0)  # a step of its own
+    states = [ed.scene]
+    while ed.undo_stack:
+        ed.undo()
+        states.insert(0, ed.scene)
+    while ed.redo_stack:
+        ed.redo()
+    for scene in states:
+        ids = [o.id for o in scene.objects]
+        assert not set(ids) & set(scene.spare)
+    assert len({o.id for scene in states for o in scene.objects}) == 1 + 5
+
+
+def test_copy_of_a_sensor_has_no_variable(ed):
+    light = add(ed, "beam")
+    ed.patch(light, {"sensor": {"symbol": "MAIN.bLight"}})
+    copy = ed.duplicate(light)
+    assert (ed.scene.get(light).sensor.symbol, ed.scene.get(copy).sensor.symbol) == ("MAIN.bLight", "")
+
+
+def test_unused_bodies_go_when_the_project_is_opened(ed, workspace):
+    robot = add(ed, "robot")
+    for l1 in (410, 420, 430):
+        ed.change_template(robot, {"l1": l1})
+    imported = ed.project.import_file(binary_stl(cube_triangles()), "Würfel.stl")
+    mag = ed.insert_template("magazine", {})
+    ed.patch(mag, {"magazine": {"geometry": ed.scene.get(robot).geometry.model_dump()}})
+    kept = {imported, ed.scene.get(robot).template.asset}
+    assert len(ed.project.assets) == 5  # undo needs the old ones
+    again = workspace.open("Test")
+    assert Editor(again).scene == ed.scene
+    assert set(again.assets) == kept
+    assert len(list(again.assets.folder.iterdir())) == 2 * len(kept)
+
+
 def test_settings(ed):
     ed.patch_scene({"ads": {"enabled": True, "ip": "10.0.0.1"}, "collision": False})
     assert (ed.scene.ads.ip, ed.scene.ads.plc_port, ed.scene.collision) == ("10.0.0.1", 851, False)

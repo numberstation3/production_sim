@@ -128,6 +128,11 @@ class Engine:
     def live(self) -> bool:
         return self.sim.live
 
+    @property
+    def plc_seen(self) -> bool:
+        """The PLC has given commands since the start of the live mode, attaching by hand has no effect."""
+        return self._plc_seen
+
     def set_live(self, live: bool) -> None:
         with self.lock:
             self._manual, self._plc_seen = {}, False
@@ -195,6 +200,8 @@ class Engine:
                 elif self._pending and t >= next_frame:
                     states = [self.sim.states[i] for i in self._pending if i in self.sim.states]
                     data = frame(t, states, False)
+                if not self.recording:
+                    next_key = 0.0  # a recording begins with a complete frame
                 if data:
                     next_frame = t + FRAME_TIME * 0.9  # tolerance, the cycle is not exact
                     self._pending = set()
@@ -230,6 +237,8 @@ class Engine:
         elif not self._plc_seen:
             plc = PlcData(self._manual)
         sim.step(dt, axes, plc)
+        # a part that has been taken out comes back without the command given by hand
+        self._manual = {i: c for i, c in self._manual.items() if i in sim.states and sim.states[i].exists}
 
         changed = {i for i, s in sim.states.items() if s.changed}
         for i in changed:

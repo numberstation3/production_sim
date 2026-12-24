@@ -140,7 +140,7 @@ function Row({ o, depth, children }: { o: Obj; depth: number; children: Map<numb
           e.dataTransfer.setData(DRAG_TYPE, String(o.id));
           e.dataTransfer.effectAllowed = "move";
         }}
-        {...(moving ? {} : dropTarget(o.id))}
+        {...(moving || o.stock_of !== null ? {} : dropTarget(o.id))}
         onClick={() => set({ selection: o.id })}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") set({ selection: o.id });

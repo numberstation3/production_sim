@@ -57,7 +57,8 @@ class Runner:
 class Cell:
     """Demo cell in lockstep with a program, without ADS and faster than real time.
 
-    program: has the memory of the PLC (plc), the NC (nc) and one cycle.
+    program: has the memory of the PLC (plc), the NC (nc) and one cycle. Its task may
+    be slower than the simulator, then it only runs in every n-th cycle (every).
     """
 
     CYCLE = 0.01
@@ -70,6 +71,7 @@ class Cell:
         self.links = {o.id: o.axis for o in scene.objects if o.axis and o.axis.link}
         self.sensors = {o.id: o.sensor.symbol for o in scene.objects if o.sensor and o.sensor.symbol}
         self.live = True
+        self.cycles = 0
         self.program.plc.ctrl.nVersion = plcif.VERSION
 
     def cycle(self):
@@ -80,15 +82,16 @@ class Cell:
             plc.obj[i - 1 : i][list(plcif.OBJ_STATE.names)] = state_for_plc(sim, s)
         for i, symbol in self.sensors.items():
             plc[symbol] = sim.states[i].detect
-        self.program.cycle()
+        self.cycles += 1
+        if self.cycles % getattr(self.program, "every", 1) == 0:
+            self.program.cycle()
         nc = {a.name: a.actual for a in self.program.nc.axes}
         values = {
             i: a.scale * (nc[a.link.name] if a.link.source == "nc" else plc[a.link.name]) + a.offset
             for i, a in self.links.items()
         }
-        commands = {
-            i: Command(bool(plc.obj["bAttach"][i - 1]), int(plc.obj["AttachedTo"][i - 1])) for i in sim.states
-        }
+        fields = ("bAttach", "AttachedTo", "bRemove", "bRefill")
+        commands = {i: Command(*(plc.obj[f][i - 1].item() for f in fields)) for i in sim.states}
         sim.step(self.CYCLE, values, PlcData(commands, bool(plc.ctrl.bReset[0]), bool(plc.ctrl.bCycle[0])))
         names = self.names
         self.events += [(e.kind, names.get(e.obj, ""), names.get(e.other, "")) for e in sim.drain_events()]

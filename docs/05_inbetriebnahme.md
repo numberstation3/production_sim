@@ -327,7 +327,7 @@ Danach MCS-Offset und Werkzeug eintragen und im Simulator den passenden Bezug w�
 | Nr | Schritt | Beschrieben in |
 |---|---|---|
 | 1 | CAD-Daten importieren, Nullpunkte setzen | [`02_bedienung.md`](02_bedienung.md) §4, §5 |
-| 2 | Aufbauen und befestigen: Roboter am Tisch, Greifer am Flansch, Werkstückträger am Schlitten | [`02_bedienung.md`](02_bedienung.md) §5 |
+| 2 | Aufbauen und befestigen. Was auf einem Tisch eingefügt wird, gehört schon zum Tisch, ein Greifer schon zum Flansch. Den Werkstückträger am Schlitten befestigen | [`02_bedienung.md`](02_bedienung.md) §4, §5 |
 | 3 | Kinematiken mit den echten Maßen, Achsen verknüpfen und prüfen | Stufe 3 und 6 |
 | 4 | Teile und Magazine anlegen | [`02_bedienung.md`](02_bedienung.md) §7 |
 | 5 | Sensoren setzen und mit den Eingangsvariablen der SPS verbinden | [`02_bedienung.md`](02_bedienung.md) §8 |
@@ -366,6 +366,8 @@ Alles, was es nur im Simulator gibt (`F_SimAttach`, `stPose` aus `GVL_Sim`), am 
 | Usermode-Runtime | Sind für NC-Achsen die Pakete `TwinCAT.XARUM.…` nötig, wenn TF5400 V4 installiert ist? Läuft TF5113 dort? | §0.1 |
 | SPS-Bausteine | Übersetzen sie in TwinCAT ohne Fehler und Warnungen? | `plc/Sim`, `plc/Demo` |
 | NC-Port 501 | Beantwortet er Sammelanfragen? Wenn nicht, fragt der Simulator jede Achse einzeln, das dauert länger | `Target.sum_read` in `backend/prodsim/ads.py` |
+| SPS-Port 851 | Liefert er Größe und Lage von `GVL_Sim.aObj[1]`, und nimmt er einzelne Bereiche eines Feldes über ein Handle an? | `PlcPart` in `backend/prodsim/ads.py` |
+| Sensorvariablen | Der Simulator schreibt beim Verbinden einmal den vorhandenen Wert zurück, um Konstanten zu erkennen. Lehnt TwinCAT das bei einer Konstante wirklich ab? | `_writable` in `backend/prodsim/ads.py` |
 | Zeitverhalten | Wie lange dauert der Datenaustausch über das Netz der VM? Reichen 10 ms? | Verbindungsfenster, Zeile unter den Schritten |
 | Online-Change | Bleibt die Unterbrechung unter 0,5 s? | `FB_SimLink`, Zeit in `tonStill` |
 | Kinematiken | Stimmen die Annahmen? | [`07_kinematiken.md`](07_kinematiken.md) §4 |

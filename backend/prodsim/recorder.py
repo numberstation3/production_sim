@@ -34,11 +34,14 @@ class Recorder:
         self.path = folder / f"{self.name}.rec"
         self.events: list[Event] = []
         self._file = self.path.open("wb")
+        self._begun = False
         self._lock = threading.Lock()
 
     def frame(self, data: bytes) -> None:
+        """Write a frame, the first one must be complete."""
         with self._lock:
-            if not self._file.closed:
+            self._begun = self._begun or bool(HEAD.unpack_from(data)[1])
+            if self._begun and not self._file.closed:
                 self._file.write(LENGTH.pack(len(data)) + data)
 
     def stop(self) -> dict[str, Any]:

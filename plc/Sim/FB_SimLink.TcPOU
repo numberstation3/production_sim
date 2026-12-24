@@ -5,6 +5,8 @@
 // bOk comes when the simulation has gone back to its layout, so the sequence always
 // begins with the same state. When bOk drops (editing, reset in the browser, no
 // connection) all commands are cleared: start the sequence again from its first step.
+// The commands of an object that is not in the scene are cleared, too. So a part that
+// comes back in its magazine later begins without an old command.
 FUNCTION_BLOCK FB_SimLink
 VAR_OUTPUT
     bOk        : BOOL;        // live mode, the states in GVL_Sim are up to date
@@ -41,17 +43,19 @@ ELSIF nStep = 1 AND GVL_Sim.stCtrl.nLifeCount - nStamp >= 2 THEN
     nStep := 2;
 END_IF
 
-// ---- no command may be left over from the last run ----
+// ---- no command may be left over from the last run or from the last life of a part ----
 IF nStep = 0 THEN
     GVL_Sim.stCtrl.bReset := FALSE;
     GVL_Sim.stCtrl.bCycle := FALSE;
-    FOR i := 1 TO GVL_SimConst.MAX_OBJ DO
+END_IF
+FOR i := 1 TO GVL_SimConst.MAX_OBJ DO
+    IF nStep = 0 OR NOT GVL_Sim.aObj[i].bExists THEN
         GVL_Sim.aObj[i].bAttach := FALSE;
         GVL_Sim.aObj[i].bRemove := FALSE;
         GVL_Sim.aObj[i].bRefill := FALSE;
         GVL_Sim.aObj[i].AttachedTo := 0;
-    END_FOR
-END_IF
+    END_IF
+END_FOR
 bOk := nStep = 2;]]></ST>
     </Implementation>
   </POU>

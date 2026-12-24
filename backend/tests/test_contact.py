@@ -4,7 +4,7 @@ from helpers import Runner, box, lin, obj, rot
 
 from prodsim.cad import Asset, Mesh, Node
 from prodsim.contact import Shapes
-from prodsim.model import Geometry, Sensor
+from prodsim.model import Geometry, Magazine, Sensor
 from prodsim.sim import Command
 
 
@@ -138,23 +138,65 @@ def test_sensor_ignores_its_carrier_and_other_types():
     assert r.step()[2].found == 4
 
 
-def test_sink_removes_the_whole_product():
+def sink_line(sink=None, *more, attached_carrier=False):
+    """A carriage with a carrier and on it a housing with a board from two trays. The sink is at x = 100."""
     r = Runner(
         obj(1, "Schlitten", axis=lin(), geometry=box()),
-        obj(2, "Gehäuse", at=(0, 0, 10), geometry=box()),
-        obj(3, "Platine", at=(0, 0, 20), geometry=box()),
+        obj(2, "Träger", parent=0 if attached_carrier else 1, at=(0, 0, 10), geometry=box()),
+        obj(3, "Tray Gehäuse", at=(0, 0, 20), magazine=Magazine(pool=1)),
+        obj(4, "Gehäuse 1", parent=3, ptype="Gehäuse", stock_of=3, geometry=box()),
+        obj(5, "Tray Platine", at=(0, 0, 30), magazine=Magazine(pool=1)),
+        obj(6, "Platine 1", parent=5, ptype="Platine", stock_of=5, geometry=box()),
         obj(
-            4,
+            7,
             "Senke",
-            at=(100, 0, 25),
-            sensor=Sensor(type="zone", size=(8, 8, 8), types=["Platine"], removes=True),
+            at=(100, 0, 0),
+            sensor=Sensor(type="zone", size=(8, 8, 200), removes=True, **sink or {}),
         ),
+        *more,
     )
-    r.attach(2, 1)
-    r.attach(3, 2)
+    if attached_carrier:
+        r.attach(2, 1)
+    r.attach(4, 2)
+    r.attach(6, 4)
     r.step()
     r.axes = {1: 100.0}
+    return r.step()
+
+
+@pytest.mark.parametrize("attached_carrier", [False, True])
+@pytest.mark.parametrize("sink", [{}, {"types": ["Platine"]}])
+def test_sink_takes_the_whole_product_and_nothing_else(sink, attached_carrier):
+    r = sink_line(sink, attached_carrier=attached_carrier)
+    found = r[7].found
+    assert r[7].detect and found in (4, 6)
+    assert r[4].exists and r[6].exists  # the PLC sees them together with the signal
     r.step()
-    assert [r[i].exists for i in (1, 2, 3)] == [True, False, False]
+    assert [r[i].exists for i in (1, 2, 4, 6)] == [True, True, False, False]
+    assert (r[7].detect, r[7].found) == (True, found)  # long enough for every task of the PLC
+    r.step(0.1)
+    assert (r[7].detect, r[7].found) == (False, 0)
+    assert r.events("detect", "clear", "remove") == [
+        ("detect", 7, found),
+        ("remove", 4, 0),
+        ("clear", 7, found),
+    ]
+
+
+def test_sink_takes_chosen_objects_of_the_layout():
+    r = sink_line({"types": ["Träger"]}, obj(8, "Träger", at=(100, 0, 60), geometry=box()))
     r.step()
-    assert not r[4].detect
+    assert not r[8].exists
+    # the first carrier is not attached, but it is of the chosen type and takes its load along
+    assert [r[i].exists for i in (1, 2, 4, 6)] == [True, False, False, False]
+
+
+def test_sink_takes_everything_that_lies_in_it_at_once():
+    r = sink_line()
+    r.step(0.2)
+    assert not r[4].exists
+    more = Magazine(nx=2, dx=5, pool=2)
+    parts = [obj(20 + k, parent=9, ptype="Teil", stock_of=9, geometry=box(4, 4, 4)) for k in range(2)]
+    r = sink_line(None, obj(9, "Kiste", at=(97, 0, 60), magazine=more), *parts)
+    r.step()
+    assert [r[i].exists for i in (4, 6, 20, 21)] == [False] * 4

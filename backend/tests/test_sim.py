@@ -127,6 +127,21 @@ def test_loop_is_refused_and_can_be_solved():
     assert (r[2].error, r[2].parent) == (plcif.ERR_NONE, 1)
 
 
+def test_refused_loop_costs_nothing_until_something_changes(monkeypatch):
+    r = Runner(obj(1), obj(2), obj(3))
+    r.attach(1, 2)
+    r.step()
+    r.attach(2, 1)
+    r.step()
+    checks = []
+    monkeypatch.setattr(r.sim.contacts, "recheck", lambda: checks.append(r.sim.time))
+    r.step()
+    assert (r[2].error, checks) == (plcif.ERR_LOOP, [])
+    r.attach(2, 3)  # another target is no loop
+    r.step()
+    assert (r[2].error, r[2].parent, len(checks)) == (plcif.ERR_NONE, 3, 1)
+
+
 def test_attached_to_itself():
     r = Runner(obj(1))
     r.attach(1, 1)
@@ -260,20 +275,63 @@ def test_magazine_waits_for_its_delay_and_for_free_parts():
     assert (r[1].found, r[1].count) == (0, 0)  # all parts are in use
     r.commands[10] = Command(remove=True)
     r.step()
-    r.step()
+    r.release(10)
+    r.step(0.1)
     assert (r[1].found, r[1].count) == (10, 1)
 
 
-def test_part_from_the_magazine_ignores_the_command_of_the_last_cycle():
+def test_part_comes_back_when_the_plc_has_seen_that_it_was_gone():
+    """A part has the same number in its next life, so the PLC must be able to tell the lives apart."""
     r = Runner(obj(5), *magazine(1))
     r.attach(10, 5)
     r.step()
     r.commands[10] = Command(attach=True, attached_to=5, remove=True)
     r.step()
-    r.release(10)  # the PLC takes the command back while the part does not exist
+    r.commands[10] = Command(attach=True, attached_to=5)
+    r.step(5.0)
+    assert not r[10].exists  # it would hang on the gripper again
+    r.release(10)
     r.step()
+    assert (r[10].exists, r[10].parent, r[10].attached) == (True, 1, False)
+
+
+def test_part_is_gone_for_some_cycles_at_least():
+    r = Runner(obj(5), *magazine(1))
+    r.attach(10, 5)
     r.step()
-    assert (r[10].exists, r[10].parent) == (True, 1)
+    r.commands[10] = Command(remove=True)
+    r.step()
+    r.release(10)
+    r.step(0.05)
+    assert not r[10].exists
+    r.step(0.05)
+    assert r[10].exists
+
+
+def test_magazine_that_was_removed_gives_no_parts():
+    r = Runner(obj(5), *magazine(4))
+    r.attach(10, 5)
+    r.attach(11, 5)
+    r.commands[1] = Command(remove=True)
+    r.step()
+    r.step(1.0)
+    assert (r[1].found, r[1].count) == (0, 0)
+    assert [r[i].exists for i in (10, 11, 12, 13)] == [True, True, False, False]
+
+
+def test_tray_that_hangs_on_its_own_part():
+    r = Runner(obj(5), *magazine(1))
+    r.attach(10, 5)
+    r.step()
+    r.attach(1, 10)
+    r.step()
+    assert r[1].parent == 10
+    r.commands[10] = Command(attach=True, attached_to=5, remove=True)
+    r.step()
+    r.commands = {}
+    r.step(1.0)
+    assert not r[1].exists
+    assert not r[10].exists  # in its tray again the two would hold each other
 
 
 def test_manual_refill_on_the_rising_edge():

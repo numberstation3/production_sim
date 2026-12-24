@@ -17,6 +17,7 @@ from .cad import Asset
 from .model import Scene
 
 NAME = re.compile(r"[\w][\w .,()+-]{0,79}")
+GENERATED = re.compile(r"t[0-9a-f]{12}")  # asset made by a template, see Editor._build
 
 
 class Assets(Mapping):
@@ -44,6 +45,11 @@ class Assets(Mapping):
         self._loaded.pop(asset_id, None)
         return asset_id
 
+    def remove(self, asset_id: str) -> None:
+        for suffix in (".json", ".glb"):
+            (self.folder / f"{asset_id}{suffix}").unlink(missing_ok=True)
+        self._loaded.pop(asset_id, None)
+
 
 class Project:
     def __init__(self, folder: Path):
@@ -64,6 +70,14 @@ class Project:
         new = self.folder / "project.json.new"
         new.write_text(text, "utf-8")
         os.replace(new, self.folder / "project.json")
+
+    def tidy(self, scene: Scene) -> None:
+        """Delete the bodies of templates that nothing uses any more: each new dimension makes other ones."""
+        shapes = [g for o in scene.objects for g in (o.geometry, o.magazine and o.magazine.geometry) if g]
+        used = {g.asset for g in shapes} | {o.template.asset for o in scene.objects if o.template}
+        for asset_id in list(self.assets):
+            if GENERATED.fullmatch(asset_id) and asset_id not in used:
+                self.assets.remove(asset_id)
 
     def import_file(self, data: bytes, name: str, scale: float = 1.0) -> str:
         """Import a STEP or STL file. Equal files give the same asset."""

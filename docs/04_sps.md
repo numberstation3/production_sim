@@ -41,7 +41,7 @@ Jedes Objekt steht unter seiner Nummer in `GVL_Sim.aObj`. Die Nummer zeigt der S
 | Variable | Bedeutung |
 |---|---|
 | `bAttach`, `AttachedTo` | TRUE = hängt an Objekt `AttachedTo`. FALSE = loslassen |
-| `bRemove` | Steigende Flanke: mit allem, was daran hängt, aus der Szene nehmen |
+| `bRemove` | Steigende Flanke: mit allem, was daran hängt, aus der Szene nehmen. `FB_SimLink` setzt es zurück, sobald das Objekt weg ist |
 | `bRefill` | Magazin, steigende Flanke: freie Plätze auffüllen |
 
 **Der Simulator als Ganzes**, `GVL_Sim.stCtrl`:
@@ -63,6 +63,8 @@ Jedes Objekt steht unter seiner Nummer in `GVL_Sim.aObj`. Die Nummer zeigt der S
 - `bOk` fällt, wenn jemand im Browser auf **Bearbeiten** oder **Zurücksetzen** drückt oder die Verbindung länger als 500 ms fehlt. Dabei löscht der Baustein alle Befehle in `GVL_Sim`.
 - `sInfo` nennt den Grund als Text.
 
+Außerdem nimmt der Baustein die Befehle an Objekte zurück, die gerade nicht in der Szene sind. Erscheint ein verbrauchtes Teil wieder im Magazin, beginnt es deshalb ohne alten Befehl. Der Ablauf muss dafür nichts tun.
+
 Ohne `bOk` gehört der Ablauf in seinen ersten Schritt, wie im Beispiel unten.
 
 ## 4. Teile anhängen
@@ -72,7 +74,7 @@ Regeln:
 - Jedes Objekt kann an **jedem** anderen hängen: ein Teil am Greifer, danach am Werkstückträger oder an einem anderen Teil. Ein fertiges Produkt ist eine Kette, zum Beispiel Gehäuse ← Platinenhalter ← Platine.
 - Beim Anhängen und Loslassen **bleibt das Teil genau dort, wo es ist**. Es rastet nicht ein. Steht der Greifer 2 mm daneben, bleibt das Teil 2 mm daneben, und die Montageprüfung meldet es.
 - **Umhängen** geht direkt: neues Ziel angeben, vorher loslassen ist nicht nötig.
-- Wird ein Produkt entfernt, danach bei seinen Teilen `F_SimRelease` aufrufen. Sonst gilt der alte Befehl noch, wenn ein Teil später wieder im Magazin erscheint.
+- **Loslassen** mit `F_SimRelease`, oder mit `F_SimAttach` an `E_SimObj.World`.
 
 Beispiel: ein Gehäuse aus dem Tray nehmen und auf den Werkstückträger setzen. Die Fahrbefehle sind weggelassen.
 
@@ -144,8 +146,11 @@ Zwischen Schreiben und Antwort liegt ein Weg hin und zurück. Wer eine Variable 
 | Magazin leer | `nObject = 0`. Automatisches Nachfüllen ist im Simulator einstellbar, sonst Flanke an `bRefill` |
 | Sensor lesen | `bDetect`, oder eine beliebige BOOL-Variable, die im Simulator beim Sensor eingetragen ist |
 | Fertiges Produkt abgeben | Teilesenke im Simulator, oder Flanke an `bRemove` beim untersten Teil der Kette |
+| Warten, bis das Produkt weg ist | `nCount = 0` beim Werkstückträger. Nicht `bExists` eines Teils abfragen: Dasselbe Teil kann mit derselben Nummer schon wieder im Magazin liegen |
 | Montage prüfen | `bMountOk`, zwei Zählschritte nach dem Anhängen |
 | Taktzeit messen | `GVL_Sim.stCtrl.bCycle` am Anfang jedes Zyklus auf TRUE, später wieder auf FALSE |
+
+Impulse an `bCycle`, `bRefill` und `bRemove` müssen mindestens zwei Zählschritte von `nLifeCount` lang stehen, sonst kann der Simulator sie übersehen. Umgekehrt hält er kurze Zustände mindestens 0,1 s: Ein entferntes Teil bleibt so lange verschwunden, eine Teilesenke meldet so lange.
 
 ## 7. Lagen und Bezugssysteme
 
@@ -162,6 +167,8 @@ stGoal := F_SimPoseMul(GVL_Sim.aObj[nPart].stPose, stGrip);
 ## 8. Nummern der Objekte
 
 Im Simulator nichts auswählen und rechts **E_SimObj.TcDUT** herunterladen. Die Datei enthält alle Namen als Aufzählung, Umlaute werden umschrieben: aus „Tray Gehäuse“ wird `E_SimObj.Tray_Gehaeuse`. Nach dem Einfügen oder Umbenennen von Objekten die Datei neu holen. Einmal vergebene Nummern ändern sich nie.
+
+Teile aus Magazinen stehen nicht darin. Ihre Nummer liefert das Magazin im Betrieb mit `nObject`, und nur diese Nummern werden wieder benutzt, wenn ein Magazin gelöscht oder verkleinert wurde.
 
 ## 9. Demo-Programm
 

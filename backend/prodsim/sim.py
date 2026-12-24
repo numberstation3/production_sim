@@ -14,10 +14,11 @@ import numpy as np
 from . import frames, plcif
 from .contact import ContactWorld, Shapes
 from .mechanism import Mechanism, mechanisms
-from .model import WORLD, Magazine, Obj, Pose, Scene
+from .model import WORLD, Magazine, Obj, Pose, Scene, Sensor
 from .templates import Unreachable
 
 RELEASED = (False, WORLD)  # bAttach, AttachedTo
+SHOWN = 0.1  # seconds that a short state lasts at least, so every task of the PLC sees it
 
 
 @dataclass(slots=True)
@@ -74,6 +75,8 @@ class State:
     remove_seen: bool = False
     refill_seen: bool = False
     empty_since: float | None = None
+    gone: float = -SHOWN  # time when it was taken out of the scene
+    held_until: float = 0.0  # sink: its signal stays until then
 
     @property
     def code(self) -> int:
@@ -130,13 +133,14 @@ class Sim:
             for p in parts:
                 p.exists = False
             self.slots[mid] = [None] * places
-            self._fill(self.states[mid])
+            self._fill(self.states[mid], parts)
         # contacts are only checked in live mode, the shapes of large files take a while
         self.contacts = ContactWorld(self.scene if self.live else Scene(), self.shapes)
         for i, s in self.states.items():
             self.contacts.enable(i, s.exists)
         self.collisions: set[tuple[int, int]] = set()
         self._driven: set[int] = set()  # parts of closed kinematics that follow the motors
+        self._sunk: list[int] = []  # products in a sink, they go in the next cycle
         self._next_collision_check = 0.0
         self._sort()
         self._update_world()
@@ -309,6 +313,7 @@ class Sim:
         """Follow bAttach and AttachedTo. The result does not depend on the order of
         the objects: first all changed ones are released, then they are attached."""
         todo: list[tuple[State, tuple[bool, int]]] = []
+        refused: list[tuple[State, tuple[bool, int]]] = []
         for i, s in self.states.items():
             c = commands.get(i, NO_COMMAND)
             want = (c.attach, c.attached_to) if c.attach else RELEASED
@@ -320,10 +325,13 @@ class Sim:
             elif want[1] != WORLD and not self._exists(want[1]):
                 # stays where it is, tried again in every cycle
                 self._set(s, error=plcif.ERR_TARGET)
+            elif s.error == plcif.ERR_LOOP and i in self._above(want[1]):
+                refused.append((s, want))
             else:
                 todo.append((s, want))
         if not todo:
-            return
+            return  # a loop stays one until another part of the chain changes
+        todo += refused
         held_by = {s.obj.id: s.parent for s, _ in todo if s.attached}
         for s, _ in todo:
             self._place(s, WORLD, s.world)
@@ -331,7 +339,7 @@ class Sim:
         for s, want in todo:
             i, target = s.obj.id, want[1]
             if target != WORLD and i in self._above(target):
-                s.error = plcif.ERR_LOOP  # stays released, tried again in every cycle
+                s.error = plcif.ERR_LOOP  # stays released
                 continue
             s.seen = want
             if target != WORLD:
@@ -347,6 +355,10 @@ class Sim:
         return i in self.states and self.states[i].exists
 
     def _remove(self, commands: Mapping[int, Command]) -> None:
+        sunk, self._sunk = self._sunk, []
+        for i in sunk:
+            if self.states[i].exists:
+                self._take_out(i)
         for i, s in self.states.items():
             remove = commands.get(i, NO_COMMAND).remove
             if remove and not s.remove_seen and s.exists:
@@ -357,7 +369,7 @@ class Sim:
         """Remove an object with everything attached to it."""
         for s in self._below(i):
             s.exists = s.attached = s.detect = False
-            s.error = plcif.ERR_NONE
+            s.found, s.error, s.gone = 0, plcif.ERR_NONE, self.time
             s.changed = True
             self.contacts.enable(s.obj.id, False)
         self._event("remove", i)
@@ -367,48 +379,49 @@ class Sim:
     def _in_place(self, mag: State, part: State | None) -> bool:
         return part is not None and part.exists and not part.attached and part.parent == mag.obj.id
 
-    def _fill(self, mag: State) -> bool:
-        """Put parts that do not exist at the moment on the free places."""
+    def _can_return(self, part: State) -> bool:
+        """The PLC must have noticed that a part was gone, and its old commands must be cleared."""
+        cleared = part.seen == RELEASED and not part.remove_seen
+        return not part.exists and cleared and self.time - part.gone >= SHOWN
+
+    def _fill(self, mag: State, free: list[State]) -> bool:
+        """Put these parts on the free places."""
         m: Magazine = mag.obj.magazine
         slots = self.slots[mag.obj.id]
-        free = [p for p in self.stock[mag.obj.id] if not p.exists]
-        filled = False
-        for k, part in enumerate(slots):
-            if not free:
-                break
-            if self._in_place(mag, part):
-                continue
-            new = free.pop(0)
+        places = [k for k, part in enumerate(slots) if part is None]
+        for k, new in zip(places, free, strict=False):
             slots[k] = new
             new.parent, new.rel = mag.obj.id, m.place(k)
-            new.exists = new.dirty = new.changed = filled = True
+            new.exists = new.dirty = new.changed = True
             new.attached, new.error = False, plcif.ERR_NONE
-        return filled
+        return bool(places and free)
 
     def _magazines(self, commands: Mapping[int, Command]) -> None:
         for mid, slots in self.slots.items():
             mag = self.states[mid]
+            if not mag.exists:  # it was taken out itself, so there is no place for parts
+                self._set(mag, found=0, count=0)
+                continue
             m: Magazine = mag.obj.magazine
-            left = [(k, p) for k, p in enumerate(slots) if self._in_place(mag, p)]
+            slots[:] = [p if self._in_place(mag, p) else None for p in slots]
             refill = commands.get(mid, NO_COMMAND).refill
             due = refill and not mag.refill_seen
             mag.refill_seen = refill
-            if left:
+            if any(slots):
                 mag.empty_since = None
             elif mag.empty_since is None:
                 mag.empty_since = self.time
             if m.auto and mag.empty_since is not None and self.time - mag.empty_since >= m.delay:
                 due = True
-            if due and self._fill(mag):
-                for p in slots:
-                    if p is not None and p.exists:
-                        self.contacts.enable(p.obj.id, True)
+            if due and self._fill(mag, [p for p in self.stock[mid] if self._can_return(p)]):
+                for p in filter(None, slots):
+                    self.contacts.enable(p.obj.id, True)
                 self._sort()
                 self._event("refill", mid)
-                left = [(k, p) for k, p in enumerate(slots) if self._in_place(mag, p)]
             # the next part is on the highest layer
             layer = m.nx * m.ny
-            nxt = min(left, key=lambda kp: (-(kp[0] // layer), kp[0]))[1].obj.id if left else 0
+            left = [k for k, p in enumerate(slots) if p]
+            nxt = slots[min(left, key=lambda k: (-(k // layer), k))].obj.id if left else 0
             self._set(mag, found=nxt, count=len(left))
 
     # ---------------------------------------------------------------- results
@@ -421,19 +434,34 @@ class Sim:
             hits = [
                 i
                 for i in self.contacts.touched_by_sensor(s.obj.id, set(self._above(s.obj.id)))
-                if self.states[i].exists
-                and (not sensor.types or self.states[i].obj.part_type in sensor.types)
+                if self.states[i].exists and self._reacts(sensor, self.states[i].obj)
             ]
             found = hits[0] if hits else 0
+            if sensor.removes and found:
+                self._sunk += [self._product(i, sensor) for i in hits]
+                s.held_until = self.time + SHOWN
+            elif s.detect and self.time < s.held_until:
+                continue  # the product has just gone
             if bool(found) != s.detect:
                 self._event("detect" if found else "clear", s.obj.id, found or s.found)
             self._set(s, detect=bool(found), found=found)
-            if sensor.removes and found:
-                # the whole product goes, not the device it lies on
-                root = found
-                while self.states[root].attached and self.states[self.states[root].parent].attached:
-                    root = self.states[root].parent
-                self._take_out(root)
+
+    @staticmethod
+    def _reacts(sensor: Sensor, o: Obj) -> bool:
+        """A sink without a choice of types takes only parts from magazines, for nothing else comes back."""
+        if sensor.types:
+            return o.part_type in sensor.types
+        return not sensor.removes or o.stock_of is not None
+
+    def _product(self, i: int, sink: Sensor) -> int:
+        """The lowest part of the product. A carrier stays in the scene, also when it is attached itself."""
+        lowest = i
+        while self.states[i].attached:
+            i = self.states[i].parent
+            o = self.states[i].obj
+            if self.states[i].attached and (o.stock_of is not None or o.part_type in sink.types):
+                lowest = i
+        return lowest
 
     def _check_collisions(self) -> None:
         if not self.scene.collision:

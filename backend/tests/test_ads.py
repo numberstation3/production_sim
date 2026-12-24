@@ -7,7 +7,7 @@ import pytest
 
 from prodsim import ads, plcif
 from prodsim.ads import Link, Symbol
-from prodsim.fakeplc import Nc, NcAxis, Plc, Runtime
+from prodsim.fakeplc import Fault, Nc, NcAxis, Plc, Runtime, Variable
 from prodsim.model import AdsConfig, Axis, AxisLink, Obj, Scene, Sensor
 
 IP = "127.0.0.2"  # not the address of the demo
@@ -24,8 +24,8 @@ def scene(*links, sensors=(), cfg=None, first=1):
     return Scene(objects=objects, ads=cfg or AdsConfig(enabled=True, ip=IP))
 
 
-def nc(name="", axis_id=0, actual=True):
-    return AxisLink(source="nc", name=name, axis_id=axis_id, actual=actual)
+def nc(name, actual=True):
+    return AxisLink(source="nc", name=name, actual=actual)
 
 
 def plc(name):
@@ -79,8 +79,8 @@ def states(link):
     return [s.state for s in link.steps]
 
 
-def test_axes_by_name_and_by_id(runtime, link):
-    link.load(scene(nc("förderer"), nc("alter Name", axis_id=1), nc("Roboter A1", actual=False)))
+def test_axes(runtime, link):
+    link.load(scene(nc("förderer"), nc("Roboter A1"), nc("Roboter A1", actual=False)))
     wait(lambda: link.online and states(link)[3] == "ok")
     values, commands = link.read()
     assert values == {1: 600.25, 2: 10.5, 3: 11}
@@ -99,13 +99,48 @@ def test_nc_without_sum_commands(runtime, nc_device, link):
 
 
 def test_unknown_axis_and_variable(runtime, link):
-    link.load(scene(nc("X9"), plc("MAIN.nix"), nc("Förderer"), sensors=[("MAIN.fPos", False)]))
+    links = (nc("X9"), plc("MAIN.nix"), nc("Förderer"), nc(""), plc(""))
+    link.load(scene(*links, sensors=[("MAIN.fPos", False)]))
     wait(lambda: states(link)[3] == "error")
     errors = link.errors()
     assert "X9" in errors[1]
     assert "MAIN.nix" in errors[2]
+    assert errors[4] == "Für „A4“ ist noch nichts ausgewählt"
+    assert errors[5] == "Für „A5“ ist noch nichts ausgewählt"
     assert "kein BOOL" in errors[40]
     assert link.read()[0] == {3: 600.25}
+
+
+def test_two_sensors_on_one_variable(runtime, plc_device, link):
+    link.load(scene(sensors=[("GVL_IO.bLight", False), ("gvl_io.blight", False)]))
+    wait(lambda: states(link)[3] == "error")
+    assert link.errors() == {41: "SPS-Variable „gvl_io.blight“ gehört schon zu „S40“"}
+    link.write(bytes(8), {}, {40: True, 41: False})
+    assert plc_device["GVL_IO.bLight"]
+
+
+def test_variable_that_refuses_to_be_written(nc_device, link):
+    """E.g. a constant. The rest of the link must not suffer."""
+
+    class Strict(Plc):
+        def write(self, group, offset, data):
+            if group == ads.SYM_VALUE and self._handles[offset] is self.variables["GVL_CONST.BFIX"]:
+                raise Fault(0x704)
+            super().write(group, offset, data)
+
+    device = Strict(50, {"GVL_Const.bFix": "BOOL", "GVL_IO.bLight": "BOOL"})
+    r = Runtime({501: nc_device, 851: device}, IP)
+    try:
+        sensors = [("GVL_Const.bFix", False), ("GVL_IO.bLight", False)]
+        link.load(scene(nc("Förderer"), sensors=sensors))
+        wait(lambda: states(link)[3] == "error")
+        assert link.errors() == {40: "SPS-Variable „GVL_Const.bFix“ lässt sich nicht beschreiben"}
+        link.write(bytes(8), {}, {40: True, 41: True})
+        assert link.read()[0] == {1: 600.25}
+        assert device["GVL_IO.bLight"]
+        assert link.lost is None
+    finally:
+        r.close()
 
 
 def test_variables_of_the_plc_as_axes(runtime, plc_device, link):
@@ -212,6 +247,52 @@ def test_plc_without_gvl_sim(nc_device, link):
         link.write(b"", {1: record()}, {})
     finally:
         r.close()
+
+
+@pytest.mark.parametrize("name", ["GVL_SIM.STCTRL", "GVL_SIM.AOBJ[1]"])
+def test_plc_with_an_old_gvl_sim(nc_device, link, name):
+    """Axes and single variables go on, only the commands and states do not fit."""
+
+    class Old(Plc):
+        def _find(self, n):
+            v = super()._find(n)
+            return Variable(v.type_name, v.ads_type, v.offset, v.size - 8) if n.upper() == name else v
+
+    device = Old(50, {"MAIN.fPos": "LREAL", "GVL_IO.bLight": "BOOL"})
+    r = Runtime({501: nc_device, 851: device}, IP)
+    try:
+        device["MAIN.fPos"] = 3.0
+        link.load(scene(nc("Förderer"), plc("MAIN.fPos"), sensors=[("GVL_IO.bLight", False)]))
+        wait(lambda: states(link)[3] == "error")
+        assert "anders aufgebaut" in link.steps[3].text and "plc/Sim" in link.steps[3].hint
+        assert states(link)[2] == "ok"
+        for _ in range(3):
+            assert link.read() == ({1: 600.25, 2: 3.0}, None)
+            link.write(bytes(8), {1: record(bExists=True)}, {40: True})
+        assert device["GVL_IO.bLight"] and not device.obj["bExists"].any()
+    finally:
+        r.close()
+
+
+def test_lasting_error_does_not_reconnect_all_the_time(runtime, nc_device, link, monkeypatch):
+    monkeypatch.setattr(ads, "RETRY", 0.3)
+    made = []
+    real = ads.Connection
+    monkeypatch.setattr(ads, "Connection", lambda *a: made.append(time.monotonic()) or real(*a))
+    link.load(scene(nc("Förderer")))
+    wait(lambda: link.online)
+    before = time.time()
+    monkeypatch.setattr(ads.NcPart, "read", lambda self: self.target.sum_read([(0x4999, 1, 8)]))
+    end = time.monotonic() + 1.5
+    while time.monotonic() < end:
+        assert link.read() == ({}, None)
+        time.sleep(0.005)
+    assert 2 <= len(made) <= 7
+    when, reason = link.lost
+    assert before <= when <= time.time() and "invalid index offset" in reason
+    link.reconnect()
+    monkeypatch.undo()
+    assert link.lost is None
 
 
 def test_plc_without_nc(plc_device, link):

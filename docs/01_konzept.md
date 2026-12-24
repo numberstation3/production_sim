@@ -33,12 +33,12 @@ Voreingestellt sind 10 ms. Die Reihenfolge ist wichtig:
 1. **SPS lesen, dann NC lesen.** Meldet die NC das Ende einer Bewegung und hängt die SPS daraufhin ein Teil an, sind die gelesenen Achswerte dadurch mindestens so neu wie der Befehl. Das Teil wird am Ziel angehängt und nicht kurz davor.
 2. **Achsen setzen:** Position = Faktor × Wert + Versatz.
 3. **Lagen rechnen**, entlang jeder Kette von oben nach unten.
-4. **Befehle ausführen:** anhängen, loslassen, entfernen, nachfüllen. Ein Teil bleibt dabei stehen, wo es ist.
+4. **Befehle ausführen:** anhängen, loslassen, entfernen, nachfüllen. Ein Teil bleibt dabei stehen, wo es ist. Was im letzten Zyklus in einer Teilesenke lag, verschwindet jetzt.
 5. **Sensoren** auswerten, alle 50 ms auch die **Kollisionen**.
 6. **Montageprüfung:** Lage jedes Teils zu seinem Sollplatz.
 7. **Schreiben:** geänderte Zustände an die SPS, bis zu 50 Bilder je Sekunde an die Browser.
 
-Gemessen auf einem Rechner mit 8 Kernen: 0,8 ms Rechenzeit je Zyklus bei 133 Objekten, dazu 0,3 ms ADS-Austausch mit der nachgebildeten Steuerung. Mit echtem TwinCAT kommt die Laufzeit im Netz dazu.
+Gemessen auf einem Rechner mit 8 Kernen: 0,8 ms Rechenzeit je Zyklus bei 133 Objekten, dazu 0,3 ms ADS-Austausch mit der nachgebildeten Steuerung. Mit 450 Objekten und sechs Robotern in Bewegung sind es 3,5 ms. Mit echtem TwinCAT kommt die Laufzeit im Netz dazu.
 
 ## 4. Aufbau des Programms
 
@@ -51,8 +51,9 @@ Das Backend in Python rechnet und spricht mit TwinCAT, die Oberfläche in TypeSc
 | **Achswerte direkt aus der NC** (Port 501), nicht über Variablen in der SPS | Kein SPS-Code nötig. Es bewegt sich auch, was von Hand, per NCI oder mit einer Transformation gefahren wird |
 | Verknüpfung über den **Namen** der NC-Achse | Achs-IDs verschieben sich, wenn im Projekt Achsen dazukommen |
 | Zusätzlich beliebige **SPS-Variablen** als Quelle | Für Zylinder und Greifer, die an einem Ausgang hängen und keine NC-Achse haben |
-| **Ein Feld für alle Objekte**, Index = Objektnummer | Jedes Objekt lässt sich gleich ansprechen und an jedes andere hängen. Nummern werden nie neu vergeben, ein SPS-Programm greift also nicht plötzlich auf ein anderes Objekt zu |
+| **Ein Feld für alle Objekte**, Index = Objektnummer | Jedes Objekt lässt sich gleich ansprechen und an jedes andere hängen. Nummern werden nie neu vergeben, ein SPS-Programm greift also nicht plötzlich auf ein anderes Objekt zu. Nur Magazinteile übernehmen Nummern früherer Magazinteile, denn die SPS erfährt sie immer vom Magazin |
 | **`bAttach` und `AttachedTo`** getrennt, Bestätigung mit `bAttached` und `nParent` | Der Befehl ist ein Zustand und kein Impuls. Nichts geht verloren, wenn die Verbindung kurz ausfällt. `nParent` zeigt auch beim Umhängen von Greifer auf Produkt, dass es geschehen ist |
+| **Kurze Zustände dauern mindestens 0,1 s:** Ein Teil bleibt so lange verschwunden, eine Teilesenke meldet so lange | Auch eine SPS-Task, die langsamer läuft als der Simulator, bekommt sie mit |
 | **Aufbau und Laufzeit getrennt** | Der Live-Betrieb ändert die gespeicherte Zelle nie. **Zurücksetzen** führt immer zum selben Anfang |
 | Lage wahlweise **relativ zu einem Bezugsobjekt** | Mit dem MCS des Roboters als Bezug stehen in `stPose` direkt die Koordinaten für die Transformation |
 | Drehungen **U, V, W um Z, Y, X** (Rz · Ry · Rx) | Dieselbe Regel nach DIN 9300, die Beckhoff in der Kinematic Transformation voreingestellt hat |

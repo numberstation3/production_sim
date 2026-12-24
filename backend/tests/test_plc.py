@@ -80,7 +80,8 @@ def program(*folders):
 class PlcProgram:
     """The files of plc/ with the memory that the simulator sees."""
 
-    def __init__(self, scene, *folders):
+    def __init__(self, scene, *folders, every=1):
+        self.every = every
         self.st = program(*folders)
         self.main, self.sim = self.st.variables("MAIN"), self.st.variables("GVL_Sim")
         self.plc = fakeplc.Plc(500, {cell.GRIPPER: "LREAL", cell.BARRIER: "BOOL"})
@@ -90,10 +91,10 @@ class PlcProgram:
 
     @property
     def note(self):
-        return self.main["sInfo"]
+        return self.main.get("sInfo", "")
 
     def cycle(self):
-        self.st.time += Cell.CYCLE
+        self.st.time += self.every * Cell.CYCLE
         ctrl, pairs = self.plc.ctrl[0], [(self.plc.obj[i - 1], self.sim["aObj"][i - 1]) for i in self.numbers]
         for name in plcif.CTRL_STATE.names:
             self.sim["stCtrl"][name] = ctrl[name].item()
@@ -114,6 +115,17 @@ class PlcProgram:
         if "aRobot" in self.main:
             for axis, value in zip(self.nc.axes, [*self.main["aRobot"], self.main["stShuttle"]], strict=True):
                 axis.actual = value["NcToPlc"]["SetPos"]
+
+
+def main_program(folder, code):
+    """Folder with a MAIN that replaces the one of the demo."""
+    head, end, body = code.partition("END_VAR\n")
+    (folder / "MAIN.TcPOU").write_text(
+        f"""<TcPlcObject><POU Name="MAIN"><Declaration><![CDATA[{head}{end}]]></Declaration>
+        <Implementation><ST><![CDATA[{body}]]></ST></Implementation></POU></TcPlcObject>""",
+        "utf-8",
+    )
+    return folder
 
 
 # ---------------------------------------------------------------------- files
@@ -211,12 +223,78 @@ def test_pose_functions():
         assert np.allclose(mat(plc.function("F_SimPoseInv", a)), frames.inv(mat(a)))
 
 
-# ---------------------------------------------------------------------- demo program
-
-
 @pytest.fixture(scope="module")
 def project(tmp_path_factory):
     return cell.create(Workspace(tmp_path_factory.mktemp("demo")))
+
+
+def one_part_each(project):
+    """The demo cell with only one part in each tray, so the same numbers come back again and again."""
+    editor = Editor(project)
+    for i in [o.id for o in editor.scene.objects if o.magazine]:
+        editor.patch(i, {"magazine": {"nx": 1, "ny": 1, "pool": 1}})
+    return editor.scene
+
+
+@pytest.mark.parametrize("every", [1, 3])
+def test_commands_end_with_the_part(tmp_path_factory, tmp_path, every):
+    """Without a release in the program, although the next command for the part is the same as the last."""
+    code = """PROGRAM MAIN
+VAR
+    fbLink : FB_SimLink;
+    nStep  : INT;
+    nPart  : UINT;
+    nDone  : UINT;
+END_VAR
+fbLink();
+CASE nStep OF
+0:  nPart := GVL_Sim.aObj[E_SimObj.Tray_Gehaeuse].nObject;
+    IF fbLink.bOk AND nPart > 0 THEN
+        nStep := 1;
+    END_IF
+1:  IF F_SimAttach(nPart, E_SimObj.Greifer) THEN
+        GVL_Sim.aObj[nPart].bRemove := TRUE;
+        nStep := 2;
+    END_IF
+2:  IF NOT GVL_Sim.aObj[nPart].bExists THEN
+        nDone := nDone + 1;
+        nStep := 0;
+    END_IF
+END_CASE
+"""
+    project = cell.create(Workspace(tmp_path_factory.mktemp("own")))
+    scene = one_part_each(project)
+    run = Cell(project, scene, PlcProgram(scene, main_program(tmp_path, code), every=every))
+    run.run(4, lambda c: c.program.main["nDone"] == 3)
+    assert {e[1] for e in run.events if e[0] == "attach"} == {"Gehäuse 1"}
+
+
+def test_attach_to_the_world_is_a_release(project, tmp_path):
+    code = """PROGRAM MAIN
+VAR
+    fbLink : FB_SimLink;
+    nStep  : INT;
+END_VAR
+fbLink();
+CASE nStep OF
+0:  IF fbLink.bOk AND F_SimAttach(E_SimObj.Werkstuecktraeger, E_SimObj.Greifer) THEN
+        nStep := 1;
+    END_IF
+1:  IF F_SimAttach(E_SimObj.Werkstuecktraeger, E_SimObj.World) THEN
+        nStep := 2;
+    END_IF
+END_CASE
+"""
+    scene = project.load()
+    run = Cell(project, scene, PlcProgram(scene, main_program(tmp_path, code)))
+    run.run(1, lambda c: c.program.main["nStep"] == 2)
+    assert [e for e in run.events if e[0] != "reset"] == [
+        ("attach", "Werkstückträger", "Greifer"),
+        ("release", "Werkstückträger", "Greifer"),
+    ]
+
+
+# ---------------------------------------------------------------------- demo program
 
 
 def test_demo_program(project):
@@ -233,6 +311,15 @@ def test_demo_program(project):
         ("Platine 2", "Platinenhalter 2"),
         ("Deckel 2", "Gehäuse 2"),
     ]
+
+
+def test_demo_program_with_one_part_each(tmp_path):
+    """The parts of the first device come back for the second one, and the PLC task is slower."""
+    project = cell.create(Workspace(tmp_path))
+    scene = one_part_each(project)
+    run = Cell(project, scene, PlcProgram(scene, every=3))
+    run.run(35, lambda c: c.program.main["nPassed"] == 2)
+    assert [e for e in run.events if e[0] == "collision"] == []
 
 
 def test_demo_program_starts_again(project):
@@ -269,14 +356,8 @@ def test_demo_program_starts_again(project):
 def test_example_in_the_documentation(project, tmp_path):
     text = (PLC.parent / "docs" / "04_sps.md").read_text("utf-8")
     example = next(b for b in re.findall(r"```iecst\n(.*?)```", text, re.S) if b.startswith("PROGRAM MAIN"))
-    head, end, body = example.partition("END_VAR\n")
-    (tmp_path / "MAIN.TcPOU").write_text(
-        f"""<TcPlcObject><POU Name="MAIN"><Declaration><![CDATA[{head}{end}]]></Declaration>
-        <Implementation><ST><![CDATA[{body}]]></ST></Implementation></POU></TcPlcObject>""",
-        "utf-8",
-    )
     scene = project.load()
-    run = Cell(project, scene, PlcProgram(scene, tmp_path))
+    run = Cell(project, scene, PlcProgram(scene, main_program(tmp_path, example)))
     run.run(1, lambda c: c.program.main["nStep"] == 60)
     assert run.program.st.compile() == []
     assert [e for e in run.events if e[0] == "attach"] == [

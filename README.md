@@ -51,7 +51,7 @@ cd frontend && npm test
 
 | Teil | Stand |
 |---|---|
-| Simulator und Oberfläche | Fertig, in Firefox und Chromium durchgespielt. Tests grün: 342 im Backend, 46 in der Oberfläche |
+| Simulator und Oberfläche | Fertig, in Firefox und Chromium durchgespielt. Tests grün: 367 im Backend, 46 in der Oberfläche |
 | Kinematiken | Alle 24 Typen nach dem Beckhoff-Handbuch gebaut und mit getrennt aufgestellten Gleichungen geprüft. **Mit der echten Transformation noch nicht verglichen**, wo das Handbuch etwas offen lässt, steht eine Annahme in [`docs/07_kinematiken.md`](docs/07_kinematiken.md) §4 |
 | ADS | Gegen eine nachgebildete Steuerung getestet, die auf Protokollebene antwortet. **Mit echtem TwinCAT noch nicht getestet** |
 | SPS-Bausteine und Demo-Programm | Mit einem eigenen kleinen ST-Interpreter gegen die Simulation getestet. **In TwinCAT noch nicht übersetzt** |

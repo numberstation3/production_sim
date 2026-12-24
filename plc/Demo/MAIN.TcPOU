@@ -37,7 +37,6 @@ VAR
     nPassed       : UDINT;                       // devices that have passed the light barrier
     rtPassed      : R_TRIG;                      // edge of the light barrier
     sInfo         : STRING(63);                  // state as text
-    i             : INT;                         // part
 END_VAR
 VAR CONSTANT
     OPENING       : LREAL := 72.0;               // open gripper in mm
@@ -204,11 +203,8 @@ END_CASE]]></ST>
         nShuttle := 30;
     END_IF
 
-30: // the sink takes the device out of the scene, then its parts can come back in the trays
-    IF NOT GVL_Sim.aObj[aDevice[1]].bExists THEN
-        FOR i := 1 TO 4 DO
-            F_SimRelease(aDevice[i]);
-        END_FOR
+30: // until the sink has taken the device; the housing itself may lie in its tray again by now
+    IF GVL_Sim.aObj[E_SimObj.Werkstuecktraeger].nCount = 0 THEN
         nShuttle := 0;
     END_IF
 END_CASE]]></ST>

@@ -122,6 +122,7 @@ class Program:
 
     def cycle(self) -> None:
         with self.plc.lock, self.nc.lock:
+            self._clear_commands(~self.plc.obj["bExists"])  # nothing old for a part that comes back
             live = bool(self.plc.ctrl.bLive[0])
             if live and not self._running:
                 self._start()
@@ -153,7 +154,6 @@ class Program:
         self.plc[cell.GRIPPER] = cell.OPENING
         self.q = np.array([a.set for a in self.nc.axes[:6]])
         self.shuttle = self.nc.axes[6].set
-        self.product: list[int] = []
         self.free = self.done = False
         self._tasks = [self._robot(), self._shuttle(), self._output()]
 
@@ -222,16 +222,13 @@ class Program:
         yield from self._answer()
         yield from self._wait(lambda: self._state(self.finger, "bInPos"))
 
-    def _command(self, part: int, to: int) -> None:
-        self.plc.obj["bAttach"][part - 1] = to != WORLD
-        self.plc.obj["AttachedTo"][part - 1] = to
-
-    def _clear_commands(self) -> None:
-        self.plc.obj["bAttach"] = False
-        self.plc.obj["AttachedTo"] = WORLD
+    def _clear_commands(self, which: np.ndarray | slice = slice(None)) -> None:
+        self.plc.obj["bAttach"][which] = False
+        self.plc.obj["AttachedTo"][which] = WORLD
 
     def _attach(self, part: int, to: int) -> Task:
-        self._command(part, to)
+        self.plc.obj["bAttach"][part - 1] = True
+        self.plc.obj["AttachedTo"][part - 1] = to
         yield from self._wait(lambda: self._state(part, "bAttached") and self._state(part, "nParent") == to)
 
     # ---------------------------------------------------------------- sequence
@@ -274,7 +271,7 @@ class Program:
             for kind, (to, z) in cell.MOUNTS.items():
                 parts[kind] = yield from self._pick(kind)
                 yield from self._place(parts[kind], kind, parts[to], z)
-            self.product, self.free, self.done = list(parts.values()), False, True
+            self.free, self.done = False, True
             self.plc["MAIN.nProducts"] += 1
 
     def _shuttle(self) -> Task:
@@ -284,9 +281,7 @@ class Program:
             yield from self._wait(lambda: self.done)
             self.done = False
             yield from self._shuttle_to(cell.STROKE)
-            yield from self._wait(lambda: not self._state(self.product[0], "bExists"))
-            for i in self.product:  # the commands are done, the parts may come back in a tray
-                self._command(i, WORLD)
+            yield from self._wait(lambda: self._state(self.carrier, "nCount") == 0)  # until the sink has it
             yield from self._shuttle_to(0.0)
 
     def _shuttle_to(self, target: float) -> Task:

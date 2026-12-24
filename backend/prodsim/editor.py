@@ -30,6 +30,7 @@ class Editor:
     def __init__(self, project: Project):
         self.project = project
         self.scene = project.load()
+        project.tidy(self.scene)
         self.undo_stack: list[Scene] = []
         self.redo_stack: list[Scene] = []
         self._last = ("", 0.0)  # what was changed last and when
@@ -65,6 +66,8 @@ class Editor:
     def _set(self, scene: Scene) -> None:
         # numbers stay used after an undo, the PLC program may know them already
         scene.next_id = max(scene.next_id, self.scene.next_id)
+        parts = {o.id for o in self.scene.objects if o.stock_of}
+        scene.spare = sorted({*self.scene.spare, *scene.spare, *parts} - {o.id for o in scene.objects})
         self.scene = scene
         self.project.save(scene)
 
@@ -288,7 +291,7 @@ class Editor:
         """Copy an object with everything below it, returns the number of the copy."""
 
         def action(scene: Scene) -> int:
-            number = {i: _new_id(scene) for i in below(scene, oid)}
+            number = {i: _new_id(scene, bool(scene.get(i).stock_of)) for i in below(scene, oid)}
             for o in [o for o in scene.objects if o.id in number]:
                 c = o.model_copy(deep=True)
                 c.id = number[o.id]
@@ -301,6 +304,8 @@ class Editor:
                         o.ptype = c.ptype = o.name  # equal parts
                 if c.template:
                     c.template.ids = [number.get(i, i) for i in c.template.ids]
+                if c.sensor:
+                    c.sensor.symbol = ""  # only one sensor can write a variable
                 scene.objects.append(c)
             return number[oid]
 
@@ -366,7 +371,10 @@ def check(scene: Scene) -> None:
             if number != WORLD and number not in known:
                 raise ValueError(f"{o.name}: Das {what} {number} gibt es nicht")
     parent = {o.id: o.parent for o in scene.objects}
+    stock = {o.id for o in scene.objects if o.stock_of}
     for o in scene.objects:
+        if o.parent in stock:
+            raise ValueError(f"{o.name}: An einem Teil aus einem Magazin lässt sich nichts befestigen")
         i, steps = o.parent, 0
         while i != WORLD:
             i, steps = parent[i], steps + 1
@@ -374,7 +382,10 @@ def check(scene: Scene) -> None:
                 raise ValueError("Ein Objekt kann nicht an einem seiner eigenen Teile hängen")
 
 
-def _new_id(scene: Scene) -> int:
+def _new_id(scene: Scene, stock: bool = False) -> int:
+    """stock: for a part of a magazine."""
+    if stock and scene.spare:
+        return scene.spare.pop(0)
     scene.next_id += 1
     return scene.next_id - 1
 
@@ -418,7 +429,7 @@ def _stock(scene: Scene) -> None:
         scene.objects = [o for o in scene.objects if o.id not in extra]
         parts = parts[:count]
         for _ in range(count - len(parts)):
-            part = Obj(id=_new_id(scene), name="", parent=mag.id, stock_of=mag.id)
+            part = Obj(id=_new_id(scene, stock=True), name="", parent=mag.id, stock_of=mag.id)
             parts.append(part)
             scene.objects.append(part)
         for k, part in enumerate(parts):

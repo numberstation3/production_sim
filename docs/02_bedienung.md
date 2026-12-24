@@ -58,6 +58,8 @@ Ein Klick auf den Projektnamen öffnet die Liste: öffnen, neu anlegen, kopieren
 
 Die Maße von Kinematiken und Tischen lassen sich später unter **Maße** ändern.
 
+**Wo ein neues Objekt steht:** auf einem freien Platz in der Bildmitte. Steht dort schon etwas, zum Beispiel ein Tisch, dann steht es darauf und ist daran befestigt. Ein Parallelgreifer kommt gleich an den Flansch, wenn ein Roboter ohne Greifer ausgewählt ist oder es nur einen solchen Roboter gibt.
+
 **STEP und STL:** Datei in die Ansicht ziehen oder **STEP / STL** drücken.
 
 | Auswahl | Bedeutung |
@@ -65,7 +67,7 @@ Die Maße von Kinematiken und Tischen lassen sich später unter **Maße** änder
 | ein Objekt | Die ganze Baugruppe bewegt sich zusammen. Lässt sich später unter **Körper** in Einzelteile zerlegen |
 | Einzelteile | Jedes Teil der Baugruppe wird ein eigenes Objekt mit seinem Namen aus der Datei |
 | Einheit (nur STL) | STL-Dateien enthalten keine Einheit. Die angezeigte Größe zeigt, ob die Wahl stimmt |
-| in der Bildmitte | Das Teil steht auf dem, was dort zu sehen ist |
+| in der Bildmitte | Das Teil steht auf dem, was dort zu sehen ist, und ist daran befestigt |
 | Koordinaten der Datei | Der Nullpunkt der Datei liegt im Nullpunkt der Welt. Passend, wenn mehrere Dateien aus derselben Konstruktion kommen |
 
 ## 5. Anordnen
@@ -119,7 +121,7 @@ Ein Magazin ist ein Raster aus gleichen Teilen. Der erste Platz liegt im Nullpun
 3. Unter **Teil** dieses Objekt auswählen. Das Magazin kopiert Aussehen, Teiletyp und Montageprüfung.
 4. **Teile insgesamt** legt fest, wie viele nummerierte Teile es gibt. Das müssen mehr sein als Plätze, wenn noch Teile unterwegs sind, während das Magazin schon wieder gefüllt wird.
 
-Mit **automatisch nachfüllen** kommt nach dem letzten Teil und der Wartezeit eine neue Füllung. Ohne den Haken füllt die SPS mit `bRefill` nach. Entnommen wird zuerst aus der obersten Lage, dort zuerst in X, dann in Y.
+Mit **automatisch nachfüllen** kommt nach dem letzten Teil und der Wartezeit eine neue Füllung. Ohne den Haken füllt die SPS mit `bRefill` nach. Verbrauchte Teile sind wieder frei, sobald eine Teilesenke oder die SPS sie aus der Szene genommen hat. Entnommen wird zuerst aus der obersten Lage, dort zuerst in X, dann in Y.
 
 ## 8. Sensoren und Teilesenke
 
@@ -128,9 +130,14 @@ Mit **automatisch nachfüllen** kommt nach dem letzten Teil und der Wartezeit ei
 | Strahl | Teile, die ihn von seinem Nullpunkt aus in X-Richtung unterbrechen |
 | Bereich | Teile, die einen Quader berühren. Der Nullpunkt liegt in dessen Mitte |
 
-- **reagiert auf** beschränkt den Sensor auf bestimmte Teiletypen.
-- Der Zustand steht in `GVL_Sim.aObj[n].bDetect`. Zusätzlich schreibt der Simulator ihn auf Wunsch in eine beliebige BOOL-Variable der SPS, auch invertiert. So bleibt das SPS-Programm dasselbe wie an der echten Anlage.
-- **Teilesenke** nimmt ein erkanntes Produkt mit allen angehängten Teilen aus der Szene. Die Teile sind danach frei für die Magazine.
+- **reagiert auf** beschränkt den Sensor auf bestimmte Teiletypen. Ohne Auswahl erkennt er jeden Körper, auch einen Tisch.
+- Der Zustand steht in `GVL_Sim.aObj[n].bDetect`. Zusätzlich schreibt der Simulator ihn auf Wunsch in eine beliebige BOOL-Variable der SPS, auch invertiert. So bleibt das SPS-Programm dasselbe wie an der echten Anlage. Jeder Sensor braucht dafür eine eigene Variable, beim Verdoppeln bleibt das Feld in der Kopie leer.
+
+**Teilesenke:** Sie nimmt ein erkanntes Produkt mit allen angehängten Teilen aus der Szene. Die Teile sind danach frei für die Magazine.
+
+- Ohne Auswahl unter **reagiert auf** nimmt sie nur Teile aus Magazinen. Andere Objekte, zum Beispiel eine Palette, verschwinden nur, wenn ihr Typ ausgewählt ist, und kommen erst beim Zurücksetzen wieder.
+- Der Werkstückträger oder Greifer, an dem das Produkt hängt, bleibt stehen.
+- Die Senke meldet mindestens 0,1 s lang, so sieht es auch eine langsame SPS-Task.
 
 ## 9. Montageprüfung
 

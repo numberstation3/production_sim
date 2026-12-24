@@ -56,7 +56,6 @@ class AxisLink(Model):
 
     source: Literal["nc", "plc"] = "nc"
     name: str = ""  # nc: name of the NC axis; plc: symbol of a number or a BOOL
-    axis_id: int = 0  # nc: ID, used when no axis has this name
     actual: bool = True  # nc: actual position, else set position
 
 
@@ -183,6 +182,7 @@ class Scene(Model):
     version: Literal[1] = 1
     objects: list[Obj] = []
     next_id: int = 1  # numbers are never reused, the PLC program refers to them
+    spare: list[int] = []  # except these of former magazine parts, the PLC gets them from the magazine
     collision: bool = True
     # part types that may touch each other
     collision_ignore: list[tuple[str, str]] = []

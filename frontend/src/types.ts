@@ -23,7 +23,6 @@ export interface Geometry {
 export interface AxisLink {
   source: "nc" | "plc";
   name: string;
-  axis_id: number;
   actual: boolean;
 }
 
@@ -124,10 +123,12 @@ export interface Status {
   period: number; // ms
   work: number; // ms
   note: string; // from the stand-in of the demo project
+  plc: boolean; // the PLC gives the commands, so nothing can be attached by hand
   ads: {
     online: boolean;
     steps: Step[];
     duration: number; // ms
+    lost: { time: number; text: string } | null; // last interruption, time in seconds since 1970
     errors: Record<string, string>; // by object
     raw: Record<string, number>; // values of the linked axes by object
   };

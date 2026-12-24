@@ -179,6 +179,18 @@ Eine neue Fähigkeit ist deshalb ein weiteres Feld und keine neue Klasse.
 | 7 | `F_SimAttach` | Sieht `nParent` und liefert TRUE |
 | 8 | nächster Zyklus | Bewegt sich der Greifer, bewegt sich das Teil mit |
 
+### Ein Produkt verlässt die Zelle, seine Teile kommen wieder
+
+| Nr | Wo | Was passiert |
+|---|---|---|
+| 1 | `Sim._sensors` | Der Strahl einer Teilesenke trifft ein Teil. `_product` sucht das unterste Teil des Produkts, der Werkstückträger bleibt |
+| 2 | `Sim._remove` | Einen Zyklus später verschwindet das ganze Produkt, `State.exists` = FALSE. So sieht die SPS erst das Signal und dann das leere Feld |
+| 3 | `FB_SimLink` in der SPS | Nimmt die Befehle an alle Objekte zurück, die nicht in der Szene sind |
+| 4 | `Sim._magazines` | Sucht für jeden leeren Platz ein Teil, das zurück darf. `_can_return` verlangt: seit 0,1 s weg und kein Befehl mehr |
+| 5 | `Sim._fill` | Das Teil liegt wieder an seinem Platz, mit derselben Nummer |
+
+Ein Magazin hat also keine unendlichen Teile, sondern einen festen Vorrat, der im Kreis läuft. Fehler steckten hier vor allem an den Übergängen: Teil noch nicht weg, Befehl noch da. Deshalb prüft `test_sim.py` sie einzeln.
+
 ## 7. Eine Änderung am Aufbau
 
 Beispiel: Der Benutzer zieht einen Tisch um 100 mm.
@@ -194,6 +206,8 @@ Beispiel: Der Benutzer zieht einen Tisch um 100 mm.
 | 7 | `scene_message` | Alle Browser bekommen die neue Szene |
 
 Die alte Szene ist der Rückgängig-Schritt. Änderungen am selben Feld innerhalb einer Sekunde zählen als ein Schritt, zum Beispiel ein Schieber.
+
+**Nummern** zählen nur hoch (`Scene.next_id`), weil SPS-Programme sie enthalten. Eine Ausnahme sind die Teile der Magazine: Ihre Nummern stehen in keinem Programm. Fallen sie weg, merkt sich `Scene.spare` die Nummern, und nur neue Magazinteile bekommen sie wieder.
 
 ## 8. Kinematiken
 
@@ -241,6 +255,8 @@ Ein Projekt speichert nur Art und Maße. `mechanisms` baut die Kinematik daraus 
 
 `PlcPart.write` merkt sich, was zuletzt geschrieben wurde, und schickt nur Unterschiede.
 
+**Fehler bleiben klein:** Passt der Aufbau von `GVL_Sim` nicht zum Simulator (`PlcPart.outdated`), laufen NC-Achsen und einzelne Variablen weiter. Eine Sensorvariable wird beim Suchen einmal mit ihrem eigenen Wert beschrieben. Lehnt die SPS das ab, betrifft es nur diesen Sensor. Reißt eine Verbindung gleich nach dem Aufbau wieder ab, wartet der Thread zwei Sekunden bis zum nächsten Versuch.
+
 **`fakeplc.py`** ist die Gegenseite: ein TCP-Server, der dieselben Anfragen beantwortet wie TwinCAT. Demo und Tests laufen dadurch durch denselben Code wie der echte Betrieb.
 
 ## 10. Kollisionen, CAD, Aufzeichnung
@@ -249,7 +265,7 @@ Ein Projekt speichert nur Art und Maße. `mechanisms` baut die Kinematik daraus 
 
 **`cad.py`:** OpenCASCADE liest die STEP-Datei samt Baugruppen, Namen und Farben und vernetzt sie. Daraus entstehen zwei Dateien: `<id>.glb` für 3D-Ansicht und Kollision, `<id>.json` mit Baum und anklickbaren Flächen. Die `id` ist aus dem Inhalt gebildet, dieselbe Datei wird also nur einmal gespeichert.
 
-**`recorder.py`:** Schreibt genau die Bilder mit, die auch der Browser bekommt, dazu jede Sekunde ein vollständiges. Beim Beenden berechnet `analyse` die Zeiten für das Diagramm.
+**`recorder.py`:** Schreibt genau die Bilder mit, die auch der Browser bekommt, dazu jede Sekunde ein vollständiges. Das erste ist immer vollständig. Beim Beenden berechnet `analyse` die Zeiten für das Diagramm.
 
 ## 11. Schnittstellen
 
@@ -259,7 +275,7 @@ Ein Projekt speichert nur Art und Maße. `mechanisms` baut die Kinematik daraus 
 |---|---|---|
 | → Browser | Bild (binär) | Kopf 16 Byte, je Objekt 48 Byte: Nummer, Zustandsbits, Elternobjekt, Fehler, Lage, Drehung, Achsstellung. Aufbau in `engine.py`, `HEAD` und `RECORD` |
 | → Browser | `scene` | Projekt und ganzer Aufbau, nach jeder Änderung |
-| → Browser | `status` | Live-Betrieb, Zykluszeit, die vier Verbindungsschritte, Rohwerte der Achsen |
+| → Browser | `status` | Live-Betrieb, Zykluszeit, die vier Verbindungsschritte, die letzte Unterbrechung, Rohwerte der Achsen |
 | → Browser | `events` | Anhängen, Kollision, Sensor, … |
 | ⇄ | `jog` | Schieber einer geschlossenen Kinematik: Achswerte hin, Lagen zurück. Gespeichert wird dabei nichts |
 | → Server | `axis`, `attach` | Achse von Hand bewegen, Teil von Hand anhängen |
@@ -392,6 +408,7 @@ npm run dev                            # Oberfläche mit sofortiger Aktualisieru
 | Test | Prüft |
 |---|---|
 | `test_sim.py`, `test_contact.py`, `test_frames.py` | Rechenkern |
+| `test_engine.py` | Takt und Aufzeichnung |
 | `test_kinematics.py`, `test_mechanism.py` | Kinematiken: Gleichungen aus dem Handbuch, dazu allgemeine Regeln für jeden Typ |
 | `test_editor.py`, `test_cad.py`, `test_server.py` | Aufbau, Import, Webserver |
 | `test_ads.py`, `test_demo.py` | Verbindung und Demo gegen `fakeplc.py`, über echtes TCP |
