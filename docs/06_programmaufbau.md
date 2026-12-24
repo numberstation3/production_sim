@@ -81,6 +81,8 @@ Virtuelle Kameras hängen an `server.py` wie ein weiterer Browser, laufen aber i
 
 `Sim/` enthält die Schnittstelle und die Bausteine für jedes Projekt, `Demo/` und `LinksRechts/` die Programme der beiden Beispiele, `Robot/` den Roboterbaustein für beide. Beschrieben in [`04_sps.md`](04_sps.md).
 
+Das TwinCAT-Projekt in `Production_Sim-Demo/` enthält Kopien von `Sim/`, `Robot/` und `LinksRechts/`, dazu eine HMI-Seite für `ST_Hmi`. Beschrieben in [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md) §3.1 und §7.
+
 ## 3. Threads
 
 | Thread | Aufgabe | Takt |
@@ -429,7 +431,8 @@ Alle allgemeinen Prüfungen gelten für neue Typen von selbst, zum Beispiel ob G
 | Genauigkeit der Kollisionsprüfung | `TOLERANCE` in `contact.py` | `test_contact.py` |
 | Bildrate, Verzögerung im Browser | `FRAME_TIME` in `engine.py`, `DELAY` in `motion.ts` | |
 | Texte der Oberfläche | `components/`, Meldungen des Servers in `editor.py`, `ads.py`, `project.py` und `archive.py` | |
-| Ein Beispiel ändern | Aufbau und nachgebildeter Ablauf in `demo/cell.py` oder `demo/transfer.py`, SPS-Programm in `plc/Demo` oder `plc/LinksRechts` | `test_demo.py`, `test_plc.py` |
+| Ein Beispiel ändern | Aufbau und nachgebildeter Ablauf in `demo/cell.py` oder `demo/transfer.py`, SPS-Programm in `plc/Demo` oder `plc/LinksRechts`, bei `LinksRechts` auch die Kopie im TwinCAT-Projekt | `test_demo.py`, `test_plc.py`, `test_twincat.py` |
+| Neuer Wert auf der HMI-Seite | `ST_Hmi`, Zuweisung am Ende von `MAIN` in `plc/LinksRechts`, Element auf der Seite | `test_plc.py`, `test_twincat.py` |
 | Neues Beispiel | Modul in `demo/` wie `transfer.py`, Eintrag in `DEMOS`, Angebot in `Projects.tsx`, Ordner in `FOLDERS` von `test_plc.py` | `test_demo.py`, `test_plc.py` |
 | Neue Eigenschaft der Kamera | `Camera` in `model.py`, Wirkung in `camera/render.py`, Eingabe in `CameraSection.tsx` und `types.ts` | `test_camera.py` |
 | Licht und Güte der Kamerabilder | `SUN`, `SAMPLES`, `SHADOW` und das Programm `_LIGHT` in `camera/render.py` | `test_camera.py` |
@@ -459,6 +462,7 @@ npm run dev                            # Oberfläche mit sofortiger Aktualisieru
 | `test_ads.py`, `test_demo.py` | Verbindung und Beispiele gegen `fakeplc.py`, über echtes TCP |
 | `test_camera.py` | Kameras: Abbildung, Schatten, HTTP, RTSP und der ganze Prozess. Braucht OpenGL, eine Grafikkarte ist nicht nötig |
 | `test_plc.py` | Dateien in `plc/`: Format, Speicherlayout, Funktionen und beide Beispielprogramme. Ausgeführt von einem kleinen ST-Interpreter in `tests/st.py` |
+| `test_twincat.py` | TwinCAT-Projekt in `Production_Sim-Demo/`: dieselben Dateien wie in `plc/`, alle Achsen verknüpft, die HMI-Seite passt zu `ST_Hmi`. Fehlt der Ordner, entfällt der Test |
 | `test_docs.py` | Verweise, Tabellen und Beispiele in dieser Dokumentation |
 
 Im Code sind Namen und Kommentare englisch, Texte für den Benutzer deutsch. SPS-Variablen tragen die üblichen Präfixe (`b`, `n`, `f`, `st`, …).

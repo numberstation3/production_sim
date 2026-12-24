@@ -167,7 +167,7 @@ stGoal := F_SimPoseMul(GVL_Sim.aObj[nPart].stPose, stGrip);
 
 ## 8. Nummern der Objekte
 
-Im Simulator nichts auswählen und rechts **E_SimObj.TcDUT** herunterladen. Die Datei enthält alle Namen als Aufzählung, Umlaute werden umschrieben: aus „Tray Gehäuse“ wird `E_SimObj.Tray_Gehaeuse`. Nach dem Einfügen oder Umbenennen von Objekten die Datei neu holen. Einmal vergebene Nummern ändern sich nie.
+Im Simulator nichts auswählen und rechts **E_SimObj.TcDUT** herunterladen. Die Datei enthält alle Namen als Aufzählung, Umlaute werden umschrieben: aus „Tray Gehäuse“ wird `E_SimObj.Tray_Gehaeuse`. Hinter jedem Namen steht als Kommentar, was das Objekt ist und woran es hängt. Nach dem Einfügen oder Umbenennen von Objekten die Datei neu holen. Einmal vergebene Nummern ändern sich nie.
 
 Teile aus Magazinen stehen nicht darin. Ihre Nummer liefert das Magazin im Betrieb mit `nObject`, und nur diese Nummern werden wieder benutzt, wenn ein Magazin gelöscht oder verkleinert wurde.
 
@@ -175,7 +175,7 @@ Teile aus Magazinen stehen nicht darin. Ihre Nummer liefert das Magazin im Betri
 
 | Ordner | Projekt im Simulator | Inhalt |
 |---|---|---|
-| `plc/LinksRechts` | „Links nach rechts“ | ein Roboter setzt sechs Teile um, eine einzige Schrittkette. **Zum Einstieg**, Anleitung in [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md) §3 |
+| `plc/LinksRechts` | „Links nach rechts“ | ein Roboter setzt sechs Teile um, eine einzige Schrittkette. **Zum Einstieg**, mit fertigem TwinCAT-Projekt und HMI-Seite, Anleitung in [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md) §3 |
 | `plc/Demo` | Demo-Zelle | Roboter und Linearachse arbeiten gleichzeitig, mit Magazinen und Teilesenke, vier Teile je Gerät. Im Test dauert ein Gerät etwa 11 s |
 
 Beide brauchen zusätzlich `plc/Robot`. So geht es mit der Demo-Zelle:
@@ -192,9 +192,9 @@ Beide brauchen zusätzlich `plc/Robot`. So geht es mit der Demo-Zelle:
 3. **Aktivieren, einloggen, starten.**
 4. **Simulator** mit `./start.sh --demo` starten. Im Verbindungsfenster statt `127.0.0.1` die Adresse des TwinCAT-Rechners eintragen und auf **Live** schalten.
 
-Der Ablauf steht in `MAIN` in den Aktionen `RobotSequence` und `ShuttleSequence`. `MAIN.sInfo` sagt, worauf er wartet. Meldet eine NC-Achse einen Fehler, ihn in XAE quittieren und im Browser **Zurücksetzen** drücken.
+Der Ablauf steht in `MAIN` in den Aktionen `RobotSequence` und `ShuttleSequence`. `MAIN.sInfo` nennt den Grund, wenn er steht. **Zurücksetzen** im Browser beginnt von vorn und quittiert dabei auch Fehler der NC-Achsen.
 
-`FB_DemoRobot` ersetzt hier eine Transformation. Er rechnet die Achswinkel für einen senkrecht nach unten zeigenden Greifer und fährt nur PTP, also keine Geraden. Für die Beispiele genügt das, für einen echten Roboter ist er nicht gedacht.
+`FB_DemoRobot` ersetzt hier eine Transformation. Er rechnet die Achswinkel für einen senkrecht nach unten zeigenden Greifer und fährt nur PTP, also keine Geraden. Sein Eingang `fOverride` stellt das Tempo in Prozent ein, bei 0 steht der Roboter. Für die Beispiele genügt das, für einen echten Roboter ist er nicht gedacht.
 
 ## 10. Kartesisch fahren
 

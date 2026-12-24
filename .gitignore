@@ -10,3 +10,31 @@ __pycache__/
 # Oberfläche
 node_modules/
 /frontend/dist/
+
+# TwinCAT: Backups, Compiler-Ausgaben und alles, was XAE neu erzeugt
+*.bak
+*.~u
+*.tpy
+*.tmc
+*.tmcRefac
+*.tclrs
+*.compiled-library
+*.compileinfo
+LineIDs.dbg*
+_Boot/
+_CompileInfo/
+_Libraries/
+_ModuleInstall/
+.vs/
+*.suo
+*.user
+
+# TwinCAT HMI: Pakete von Beckhoff (holt NuGet), Engineering-Server und Ausgaben
+/Production_Sim-Demo/*/Packages/
+.engineering_servers/
+.hmiframework/
+.hmipkgs/
+engineering.html
+# privater Schlüssel des HMI-Servers und Benutzerkonten: nie veröffentlichen
+TcHmiSrv.Config.default.json
+TcHmiUserManagement.Config.default.json

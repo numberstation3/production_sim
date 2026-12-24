@@ -229,7 +229,7 @@ Diese Fälle kommen im Betrieb vor. Es lohnt sich, sie einmal gesehen zu haben:
 
 Diese Stufe prüft alles Bisherige zusammen, mit Abläufen, die im Simulator schon laufen.
 
-**Zuerst „Links nach rechts“.** Es braucht nur sechs NC-Achsen und hat eine einzige Schrittkette. Anleitung und Prüfungen stehen in [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md) §3.
+**Zuerst „Links nach rechts“.** Es braucht nur sechs NC-Achsen und hat eine einzige Schrittkette. Das TwinCAT-Projekt dazu liegt fertig in `Production_Sim-Demo/`. Anleitung und Prüfungen stehen in [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md) §3.
 
 **Danach bei Bedarf die Demo-Zelle.** Roboter und Linearachse arbeiten gleichzeitig, dazu kommen Magazine und eine Teilesenke. Die Anleitung steht in [`04_sps.md`](04_sps.md) §9: eine siebte NC-Achse anlegen, `plc/LinksRechts` durch `plc/Demo` ersetzen und danach die Verknüpfungen der Achsen prüfen, im Verbindungsfenster der Demo-Zelle die Adresse des TwinCAT-Rechners eintragen.
 
@@ -371,6 +371,8 @@ Alles, was es nur im Simulator gibt (`F_SimAttach`, `stPose` aus `GVL_Sim`), am 
 | Route | Genügt in der Usermode-Runtime der Eintrag in XAE, oder ist `StaticRoutes.xml` nötig? | [`03_ads.md`](03_ads.md) §2.2 |
 | Usermode-Runtime | Sind für NC-Achsen die Pakete `TwinCAT.XARUM.…` nötig, wenn TF5400 V4 installiert ist? Läuft TF5113 dort? | §0.1 |
 | SPS-Bausteine | Übersetzen sie in TwinCAT ohne Fehler und Warnungen? | `plc/Sim`, `plc/Robot`, `plc/LinksRechts`, `plc/Demo` |
+| Fertiges TwinCAT-Projekt | Öffnet XAE es ohne Meldung, und stehen die sechs Verknüpfungen nach dem ersten Übersetzen? | [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md) §3.1 |
+| HMI-Seite | Zeigt sie alle Werte, und wirken Tempo, Wiederholen und Neu beginnen? | [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md) §7 |
 | NC-Port 501 | Beantwortet er Sammelanfragen? Wenn nicht, fragt der Simulator jede Achse einzeln, das dauert länger | `Target.sum_read` in `backend/prodsim/ads.py` |
 | SPS-Port 851 | Liefert er Größe und Lage von `GVL_Sim.aObj[1]`, und nimmt er einzelne Bereiche eines Feldes über ein Handle an? | `PlcPart` in `backend/prodsim/ads.py` |
 | Variablen für Sensoren und Endlagen | Der Simulator schreibt beim Verbinden einmal den vorhandenen Wert zurück, um Konstanten zu erkennen. Lehnt TwinCAT das bei einer Konstante wirklich ab? | `_writable` in `backend/prodsim/ads.py` |

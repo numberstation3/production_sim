@@ -133,6 +133,9 @@ def test_numbers_of_the_second_example(tmp_path: Path):
     steps = {n for row in rows(section(text, "4")) for n in re.findall(r"\d+", row[0])}
     main = (ROOT / "plc/LinksRechts/MAIN.TcPOU").read_text("utf-8")
     assert steps == set(re.findall(r"nStep := (\d+);", main))
+    blocks = "".join(p.read_text("utf-8") for p in (ROOT / "plc").glob("*/*.TcPOU"))
+    messages = [row[0].strip("`") for row in rows(section(text, "3.4"))]
+    assert messages and all(f"sInfo := '{m}';" in blocks for m in messages)
 
     # the values for the picture processing
     source = (ROOT / "examples/pick.py").read_text("utf-8")

@@ -7,6 +7,7 @@
 FUNCTION_BLOCK FB_DemoRobot
 VAR_INPUT
     bEnable   : BOOL;                                // switch the axes on
+    fOverride : LREAL := 100.0;                      // speed in percent, 0 = the robot stands still
 END_VAR
 VAR_IN_OUT
     aAxes     : ARRAY[1..6] OF AXIS_REF;             // NC axes A1..A6 in deg
@@ -23,7 +24,11 @@ VAR
     fSpeed    : LREAL;                               // speed of all axes, in ways per second
     fRamp     : LREAL;                               // acceleration of all axes, in ways per second^2
     bArrived  : BOOL;                                // every axis is at its target
+    bReset    : BOOL;                                // Reset() was called in this cycle
+    aReset    : ARRAY[1..6] OF MC_Reset;             // clears the error of an axis
     aPower    : ARRAY[1..6] OF MC_Power;             // switches the axes on
+    bFault    : BOOL;                                // an axis cannot be switched on
+    tonFault  : TON;                                 // for a whole second: clearing takes some cycles
     aMove     : ARRAY[1..6] OF MC_MoveAbsolute;      // moves the axes
     i         : INT;                                 // axis
 END_VAR
@@ -48,15 +53,20 @@ END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[// ---- power ----
 bReady := TRUE;
+bFault := FALSE;
 FOR i := 1 TO 6 DO
+    aReset[i](Axis := aAxes[i], Execute := bReset AND aAxes[i].NcToPlc.ErrorCode <> 0);
     aPower[i](Axis := aAxes[i], Enable := bEnable, Enable_Positive := bEnable, Enable_Negative := bEnable,
-              Override := 100.0);
+              Override := fOverride);
     bReady := bReady AND aPower[i].Status;
-    IF aPower[i].Error THEN
-        bError := TRUE;
-        sInfo := 'A robot axis cannot be switched on';
-    END_IF
+    bFault := bFault OR aPower[i].Error;
 END_FOR
+tonFault(IN := bFault AND NOT bReset, PT := T#1S);
+IF tonFault.Q THEN
+    bError := TRUE;
+    sInfo := 'A robot axis cannot be switched on';
+END_IF
+bReset := FALSE;
 
 // ---- start: speed and ramp in proportion to the way, so all axes need the same time ----
 IF nState = 1 AND bReady THEN
@@ -160,10 +170,11 @@ METHOD Home : BOOL]]></Declaration>
       </Implementation>
     </Method>
     <Method Name="Reset" Id="{6856b30d-404e-5061-8fce-fadc42f563db}">
-      <Declaration><![CDATA[// Forget the present motion and an error
+      <Declaration><![CDATA[// Forget the present motion and an error, also that of an axis
 METHOD Reset]]></Declaration>
       <Implementation>
-        <ST><![CDATA[nState := 0;
+        <ST><![CDATA[bReset := TRUE;
+nState := 0;
 bError := FALSE;
 sInfo := '';]]></ST>
       </Implementation>

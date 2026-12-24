@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <FileVersion>1.0.0.0</FileVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{2c7a245a-87b4-58c2-b649-e5b9987f07fa}</ProjectGuid>
+    <SubObjectsSortedByName>True</SubObjectsSortedByName>
+    <DownloadApplicationInfo>true</DownloadApplicationInfo>
+    <WriteProductVersion>true</WriteProductVersion>
+    <GenerateTpy>false</GenerateTpy>
+    <Name>LinksRechts</Name>
+    <ProgramVersion>3.1.4026.29</ProgramVersion>
+    <Application>{f83577d5-01ae-51c5-a8dd-736bdfdbe862}</Application>
+    <TypeSystem>{410f0de0-275b-5357-9e86-7d310e217d0e}</TypeSystem>
+    <Implicit_Task_Info>{711d57cc-beea-5af5-bb4f-496f5121adc5}</Implicit_Task_Info>
+    <Implicit_KindOfTask>{9d72699c-2601-51a9-9e83-10db51584026}</Implicit_KindOfTask>
+    <Implicit_Jitter_Distribution>{1ccd0b24-f1e2-54ac-9fe3-d1be69bd4c74}</Implicit_Jitter_Distribution>
+    <LibraryReferences>{e63b485e-a02d-5e47-b9c3-92ada4499cd3}</LibraryReferences>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="LinksRechts\E_SimObj.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="LinksRechts\MAIN.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="LinksRechts\ST_Hmi.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="PlcTask.TcTTO">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Robot\FB_DemoRobot.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\F_SimAtan2.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\F_SimAttach.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\F_SimFrameInv.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\F_SimFrameMul.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\F_SimFrameToPose.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\F_SimPoseInv.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\F_SimPoseMul.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\F_SimPoseToFrame.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\F_SimRelease.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\FB_SimLink.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\GVL_Sim.TcGVL">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\GVL_SimConst.TcGVL">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\ST_SimCtrl.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\ST_SimFrame.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\ST_SimObject.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Sim\ST_SimPose.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="LinksRechts" />
+    <Folder Include="Robot" />
+    <Folder Include="Sim" />
+  </ItemGroup>
+  <ItemGroup>
+    <PlaceholderReference Include="Tc2_MC2">
+      <DefaultResolution>Tc2_MC2, * (Beckhoff Automation GmbH)</DefaultResolution>
+      <Namespace>Tc2_MC2</Namespace>
+    </PlaceholderReference>
+    <PlaceholderReference Include="Tc2_Standard">
+      <DefaultResolution>Tc2_Standard, * (Beckhoff Automation GmbH)</DefaultResolution>
+      <Namespace>Tc2_Standard</Namespace>
+    </PlaceholderReference>
+    <PlaceholderReference Include="Tc2_System">
+      <DefaultResolution>Tc2_System, * (Beckhoff Automation GmbH)</DefaultResolution>
+      <Namespace>Tc2_System</Namespace>
+    </PlaceholderReference>
+    <PlaceholderReference Include="Tc3_Module">
+      <DefaultResolution>Tc3_Module, * (Beckhoff Automation GmbH)</DefaultResolution>
+      <Namespace>Tc3_Module</Namespace>
+      <SystemLibrary>true</SystemLibrary>
+    </PlaceholderReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="LinksRechts.tmc">
+      <SubType>Content</SubType>
+    </None>
+  </ItemGroup>
+  <ProjectExtensions>
+    <PlcProjectOptions>
+      <XmlArchive>
+        <Data>
+          <o xml:space="preserve" t="OptionKey">
+      <v n="Name">"&lt;ProjectRoot&gt;"</v>
+      <d n="SubKeys" t="Hashtable" ckt="String" cvt="OptionKey">
+        <v>{29BD8D0C-3586-4548-BB48-497B9A01693F}</v>
+        <o>
+          <v n="Name">"{29BD8D0C-3586-4548-BB48-497B9A01693F}"</v>
+          <d n="SubKeys" t="Hashtable" ckt="String" cvt="OptionKey">
+            <v>Rules</v>
+            <o>
+              <v n="Name">"Rules"</v>
+              <d n="SubKeys" t="Hashtable" />
+              <d n="Values" t="Hashtable" />
+            </o>
+          </d>
+          <d n="Values" t="Hashtable" />
+        </o>
+        <v>{8A0FB252-96EB-4DCC-A5B4-B4804D05E2D6}</v>
+        <o>
+          <v n="Name">"{8A0FB252-96EB-4DCC-A5B4-B4804D05E2D6}"</v>
+          <d n="SubKeys" t="Hashtable" />
+          <d n="Values" t="Hashtable" ckt="String" cvt="Boolean">
+            <v>WriteLineIDs</v>
+            <v>False</v>
+          </d>
+        </o>
+        <v>{8F99A816-E488-41E4-9FA3-846536012284}</v>
+        <o>
+          <v n="Name">"{8F99A816-E488-41E4-9FA3-846536012284}"</v>
+          <d n="SubKeys" t="Hashtable" />
+          <d n="Values" t="Hashtable" ckt="String" cvt="String">
+            <v>DisabledWarningIds</v>
+            <v>410,5410</v>
+          </d>
+        </o>
+        <v>{F66C7017-BDD8-4114-926C-81D6D687E35F}</v>
+        <o>
+          <v n="Name">"{F66C7017-BDD8-4114-926C-81D6D687E35F}"</v>
+          <d n="SubKeys" t="Hashtable" />
+          <d n="Values" t="Hashtable" ckt="String" cvt="Boolean">
+            <v>CalcActiveTransOnly</v>
+            <v>True</v>
+          </d>
+        </o>
+      </d>
+      <d n="Values" t="Hashtable" />
+    </o>
+        </Data>
+        <TypeList>
+          <Type n="Boolean">System.Boolean</Type>
+          <Type n="Hashtable">System.Collections.Hashtable</Type>
+          <Type n="OptionKey">{54dd0eac-a6d8-46f2-8c27-2f43c7e49861}</Type>
+          <Type n="String">System.String</Type>
+        </TypeList>
+      </XmlArchive>
+    </PlcProjectOptions>
+  </ProjectExtensions>
+</Project>

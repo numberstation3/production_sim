@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="F_SimPoseInv" Id="{42d6ad08-2972-5b9f-a270-bf0f34a9b212}" SpecialFunc="None">
+    <Declaration><![CDATA[// Inverse pose. Example: F_SimPoseMul(F_SimPoseInv(A), B) = pose of B seen from A,
+// when both are given in the same system.
+FUNCTION F_SimPoseInv : ST_SimPose
+VAR_INPUT
+    stA : ST_SimPose;  // pose to invert
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[F_SimPoseInv := F_SimFrameToPose(F_SimFrameInv(F_SimPoseToFrame(stA)));]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

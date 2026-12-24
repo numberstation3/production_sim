@@ -4,7 +4,7 @@ Ein Roboter nimmt sechs Teile von der linken Ablage und setzt sie rechts auf ihr
 
 Das Beispiel ist klein gehalten: sechs NC-Achsen, eine BOOL-Variable für den Greifer, eine Schrittkette. Es eignet sich deshalb als **erster Versuch mit TwinCAT** und als Vorlage für eigene Abläufe.
 
-> **Stand:** Ohne TwinCAT geprüft. Das SPS-Programm lief dafür in einem eigenen kleinen ST-Interpreter gegen die Simulation: Alle Teile saßen genau auf ihrem Platz, ohne Kollision, auch bei sechs zufälligen Anordnungen der Teile. **In TwinCAT ist es noch nicht übersetzt.**
+> **Stand:** Ohne TwinCAT geprüft. Das SPS-Programm lief dafür in einem eigenen kleinen ST-Interpreter gegen die Simulation: Alle Teile saßen genau auf ihrem Platz, ohne Kollision, auch bei sechs zufälligen Anordnungen der Teile. **In TwinCAT ist es noch nicht übersetzt.** Das fertige TwinCAT-Projekt (§3.1) und die HMI-Seite (§7) sind nur auf ihren Aufbau geprüft, in XAE geöffnet wurden sie noch nicht.
 
 ![Der Roboter setzt das zweite Netzteil ab, rechts das Livebild der festen Kamera](bilder/links_rechts.png)
 
@@ -42,17 +42,31 @@ Zum Ausprobieren:
 
 Voraussetzungen: Die ADS-Route antwortet ([`05_inbetriebnahme.md`](05_inbetriebnahme.md) Stufe 2), und an den NC-Achsen hängen keine echten Antriebe.
 
+### 3.1 Fertiges Projekt öffnen
+
+Der Ordner `Production_Sim-Demo/TwinCAT Projekt1/` enthält alles für TwinCAT 3.1.4026: das SPS-Projekt `LinksRechts`, sechs simulierte NC-Achsen mit ihren Verknüpfungen und die HMI-Seite.
+
+1. Die Mappe `TwinCAT Projekt1.sln` in XAE öffnen, das Zielsystem wählen und das SPS-Projekt übersetzen.
+2. Bei jeder Achse unter **Settings** nachsehen, ob **Link To PLC…** gefüllt ist: `MAIN.aRobot[1]` bei `Roboter A1` und so weiter bis `MAIN.aRobot[6]`. Fehlt ein Eintrag, dort neu verknüpfen.
+
+Die SPS-Dateien darin sind Kopien aus `plc/`. Wer sie an einer Stelle ändert, kopiert sie auch an die andere.
+
+### 3.2 Oder ein eigenes Projekt anlegen
+
 1. **SPS-Projekt:** Ein Standardprojekt mit den Bibliotheken `Tc2_Standard` und `Tc2_MC2` anlegen, Task mit 10 ms. Das leere `MAIN` löschen. Dann alle Dateien aus diesen drei Ordnern hinzufügen:
 
    | Ordner | Inhalt |
    |---|---|
    | `plc/Sim` | Schnittstelle und Bausteine, für jedes Projekt gleich |
    | `plc/Robot` | `FB_DemoRobot`: fährt die sechs Achsen |
-   | `plc/LinksRechts` | `MAIN` mit dem Ablauf, `E_SimObj` mit den Objektnummern |
+   | `plc/LinksRechts` | `MAIN` mit dem Ablauf, `E_SimObj` mit den Objektnummern, `ST_Hmi` mit den Werten für eine HMI |
 
 2. **NC-Achsen:** Sechs Achsen `Roboter A1` … `Roboter A6` anlegen, Einheit °, mindestens 540 °/s und 2700 °/s². Jede unter **Settings → Link To PLC…** mit `MAIN.aRobot[1]` … `MAIN.aRobot[6]` verknüpfen.
-3. **Aktivieren, einloggen, starten.**
-4. **Simulator:** Das Beispiel wie in §1 starten. Oben rechts das Verbindungsfenster öffnen, statt `127.0.0.1` die IP-Adresse des TwinCAT-Rechners eintragen, dazu die AmsNetId. Auf **Live** schalten.
+
+### 3.3 Starten
+
+1. **Aktivieren, einloggen, starten.**
+2. **Simulator:** Das Beispiel wie in §1 starten. Oben rechts das Verbindungsfenster öffnen, statt `127.0.0.1` die IP-Adresse des TwinCAT-Rechners eintragen, dazu die AmsNetId. Auf **Live** schalten.
 
 | Nr | Prüfung | Erwartung |
 |---|---|---|
@@ -62,11 +76,23 @@ Voraussetzungen: Die ADS-Route antwortet ([`05_inbetriebnahme.md`](05_inbetriebn
 | 4 | `MAIN.nIndex` | Zählt von 1 bis 6. Im Test dauerte eine Runde 19 s |
 | 5 | **Meldungen** | Keine Kollision |
 
-Steht der Ablauf, nennt `MAIN.sInfo` den Grund. Meldet eine NC-Achse einen Fehler, ihn in XAE quittieren und im Browser **Zurücksetzen** drücken.
+### 3.4 Wenn der Ablauf steht
+
+`MAIN.sInfo` nennt den Grund:
+
+| Meldung | Ursache | Was hilft |
+|---|---|---|
+| `No connection to the simulator` | Simulator läuft nicht oder erreicht die SPS nicht | Adresse und AmsNetId im Verbindungsfenster prüfen |
+| `The simulator is not in live mode` | Im Browser steht der Schalter auf **Bearbeiten** | Auf **Live** schalten |
+| `A robot axis cannot be switched on` | Achse nicht verknüpft oder im Fehler | Verknüpfung prüfen (§3.1), dann **Zurücksetzen** |
+| `A robot axis reports an error` | Fehler während der Fahrt | Fehlernummer in XAE bei der Achse unter **Online** ansehen, dann **Zurücksetzen** |
+| `The target is out of the reach of the robot` | Teil oder Ablage liegt zu weit weg | Unter **Bearbeiten** näher an den Roboter schieben |
+
+**Zurücksetzen** im Browser und **Neu beginnen** auf der HMI-Seite quittieren auch Fehler der NC-Achsen. In XAE ist dafür nichts zu tun.
 
 ## 4. So arbeitet das SPS-Programm
 
-`MAIN` besteht aus drei Teilen: `fbLink` überwacht die Verbindung, die Schrittkette `nStep` bestimmt den Ablauf, und `fbRobot` fährt die Achsen.
+`MAIN` besteht aus drei Teilen: `fbLink` überwacht die Verbindung, die Schrittkette `nStep` bestimmt den Ablauf, und `fbRobot` fährt die Achsen. Jede Variable hat an ihrer Deklaration einen Kommentar.
 
 | Schritt | Was geschieht | Weiter, wenn |
 |---|---|---|
@@ -82,7 +108,7 @@ Steht der Ablauf, nennt `MAIN.sInfo` den Grund. Meldet eine NC-Achse einen Fehle
 | 24 | Greifer öffnen | der Finger steht |
 | 25 | Roboter hoch | er oben ist. Danach das nächste Teil ab Schritt 10, nach dem sechsten Schritt 30 |
 | 30 | Grundstellung | der Roboter dort ist |
-| 40 | 3 s Pause | die Zeit um und `bRepeat` TRUE ist |
+| 40 | 3 s Pause | die Zeit um und `stHmi.bRepeat` TRUE ist |
 | 41 | Alles zurück nach links | `bOk` fällt. Danach beginnt Schritt 0 |
 
 Diese drei Dinge lassen sich in eigene Programme übernehmen:
@@ -95,7 +121,7 @@ Diese drei Dinge lassen sich in eigene Programme übernehmen:
   ```
 
 - **Die Reihenfolge beim Greifen und Ablegen.** Greifen: erst den Greifer schließen, dann das Teil an ihn hängen. Ablegen: erst das Teil an die Ablage hängen, dann den Greifer öffnen.
-- **Neu beginnen.** Mit `fbLink(bRestart := …)` gehen Simulation und Ablauf gemeinsam an den Anfang. `MAIN.bRepeat` auf FALSE schaltet das ab, dann bleibt der Roboter nach einer Runde stehen.
+- **Neu beginnen.** Mit `fbLink(bRestart := …)` gehen Simulation und Ablauf gemeinsam an den Anfang. Steht `MAIN.stHmi.bRepeat` auf FALSE, bleibt der Roboter nach einer Runde stehen. `MAIN.stHmi.bRestart` auf TRUE beginnt sofort neu. Ist der Greifer gerade unten zwischen den Teilen, fährt der Roboter vorher hoch, sonst würde er auf dem Weg in die Grundstellung anstoßen.
 
 `FB_DemoRobot` rechnet die Achswinkel selbst und fährt nur PTP. Für einen echten Roboter gehört an seine Stelle eine Transformation, siehe [`04_sps.md`](04_sps.md) §10.
 
@@ -141,6 +167,33 @@ In Wahrheit liegen die Relais bei 302 / −396 und 98 / −298, die Abweichung i
 | Rechte Ablage verschieben | Ebenso. Die Plätze wandern mit |
 | Eigene CAD-Teile verwenden | STEP-Datei importieren, Nullpunkt in die Mitte der Unterseite legen, unter **In der SPS** das `MCS` als Bezug wählen. `E_SimObj.TcDUT` neu holen und den Namen in `PARTS` eintragen |
 | Andere Breite greifen | Beim Greifer unter **Maße** Öffnung und Hub ändern |
-| Mehr oder weniger Teile | Länge von `PARTS` und `LAST` ändern, in Schritt 20 die Plätze anpassen |
+| Mehr oder weniger Teile | Länge von `PARTS` und `LAST` ändern, in Schritt 20 die Plätze anpassen. Die HMI-Seite zeigt die ersten sechs |
 
 Die nachgebildete Steuerung kennt nur die sechs Teile unter ihren Namen. Mit anderen Teilen läuft nur das SPS-Programm.
+
+## 7. HMI-Seite
+
+![Vorschau der Seite, während der Roboter das vierte Teil anhebt](bilder/hmi_seite.png)
+
+Das Bild ist eine Vorschau: Ein Skript hat sie aus der Seite und aus Werten eines Testlaufs gezeichnet. Aus TwinCAT HMI stammt sie nicht.
+
+Die Seite `ProductionSimDemo` gehört zum HMI-Projekt in `Production_Sim-Demo/`. Alle ihre Werte stehen in einer einzigen SPS-Variablen, `MAIN.stHmi` vom Typ `ST_Hmi`.
+
+| Bereich | Inhalt |
+|---|---|
+| Zustand | Lampe und Text: grün läuft, orange wartet, rot Fehler. Darunter die Meldung `sInfo` |
+| Ablauf | Der laufende Abschnitt der Schrittkette ist hervorgehoben |
+| Teile | Jedes Teil wartet links, ist in Arbeit oder liegt an seinem Platz |
+| Roboter | Winkel der sechs NC-Achsen, Zustand des Greifers |
+| Bedienung | **Tempo** von 0 bis 100 %, bei 0 steht der Roboter. **Nach der Pause wiederholen.** **Neu beginnen** |
+
+**Einrichten**, einmal je Rechner:
+
+1. Fehlt das Projekt `TcHmiProject1` in der Mappe: rechte Maustaste auf die Mappe, **Hinzufügen → Vorhandenes Projekt**, dann `TcHmiProject1/TcHmiProject1.hmiproj` wählen.
+2. In der Konfiguration des HMI-Servers unter **ADS → Runtimes** bei `PLC1` die AmsNetId des Zielsystems eintragen. Vorgegeben ist `127.0.0.1.1.1`, also der eigene Rechner. Eine Usermode-Runtime hat eine andere AmsNetId, auch wenn sie auf demselben Rechner läuft.
+3. Die SPS starten. Die HMI liest die Symbole aus der laufenden Steuerung.
+4. Im Fenster **TwinCAT HMI Configuration** unter **Server Symbols → All Symbols** mit der rechten Maustaste auf **ADS.** und **Map Automap Symbols** wählen. Damit gibt es das Symbol `ADS.PLC1.MAIN.stHmi`, und die Seite zeigt Werte.
+
+Solange die Zuordnung fehlt, steht oben auf der Seite „Noch keine Werte von der SPS“. Möglich macht Schritt 4 das Attribut `TcHmiSymbol.AddSymbol` vor `stHmi` in `MAIN`. Die Schritte 2 und 4 beschreibt Beckhoff im Infosys: [Runtimes eintragen](https://infosys.beckhoff.com/content/1033/tf2000_tc3_hmi_server/17843031435.html), [Symbole zuordnen](https://infosys.beckhoff.com/content/1031/te2000_tc3_hmi_engineering/17249397003.html).
+
+> **Nicht im Repository:** die Pakete von Beckhoff (`Packages/`, XAE lädt sie nach) und die Serverkonfiguration `TcHmiSrv.Config.default.json`, denn sie enthält den privaten Schlüssel des HMI-Servers. Ob XAE sie auf einem anderen Rechner von selbst neu anlegt, ist nicht geprüft.

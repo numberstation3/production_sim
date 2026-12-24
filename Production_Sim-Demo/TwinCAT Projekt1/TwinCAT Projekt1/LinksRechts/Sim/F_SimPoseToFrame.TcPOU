@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="F_SimPoseToFrame" Id="{0085d619-08c1-577e-b2d6-328a03478894}" SpecialFunc="None">
+    <Declaration><![CDATA[// Pose -> frame. Orientation R = Rz(u) * Ry(v) * Rx(w)
+FUNCTION F_SimPoseToFrame : ST_SimFrame
+VAR_INPUT
+    stPose     : ST_SimPose;                     // pose to convert
+END_VAR
+VAR
+    fCosU      : LREAL;                          // cosine of u
+    fSinU      : LREAL;                          // sine of u
+    fCosV      : LREAL;                          // cosine of v
+    fSinV      : LREAL;                          // sine of v
+    fCosW      : LREAL;                          // cosine of w
+    fSinW      : LREAL;                          // sine of w
+END_VAR
+VAR CONSTANT
+    DEG_TO_RAD : LREAL := 0.017453292519943295;  // factor deg -> rad
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[fCosU := COS(stPose.fU * DEG_TO_RAD);
+fSinU := SIN(stPose.fU * DEG_TO_RAD);
+fCosV := COS(stPose.fV * DEG_TO_RAD);
+fSinV := SIN(stPose.fV * DEG_TO_RAD);
+fCosW := COS(stPose.fW * DEG_TO_RAD);
+fSinW := SIN(stPose.fW * DEG_TO_RAD);
+
+F_SimPoseToFrame.aRot[1, 1] := fCosU * fCosV;
+F_SimPoseToFrame.aRot[1, 2] := fCosU * fSinV * fSinW - fSinU * fCosW;
+F_SimPoseToFrame.aRot[1, 3] := fCosU * fSinV * fCosW + fSinU * fSinW;
+F_SimPoseToFrame.aRot[2, 1] := fSinU * fCosV;
+F_SimPoseToFrame.aRot[2, 2] := fSinU * fSinV * fSinW + fCosU * fCosW;
+F_SimPoseToFrame.aRot[2, 3] := fSinU * fSinV * fCosW - fCosU * fSinW;
+F_SimPoseToFrame.aRot[3, 1] := -fSinV;
+F_SimPoseToFrame.aRot[3, 2] := fCosV * fSinW;
+F_SimPoseToFrame.aRot[3, 3] := fCosV * fCosW;
+
+F_SimPoseToFrame.aPos[1] := stPose.fX;
+F_SimPoseToFrame.aPos[2] := stPose.fY;
+F_SimPoseToFrame.aPos[3] := stPose.fZ;]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

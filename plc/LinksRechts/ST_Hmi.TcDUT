@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <DUT Name="ST_Hmi" Id="{f5c1bc30-0941-5e87-a89a-bd12b8cccb9f}">
+    <Declaration><![CDATA[// Data exchanged with the TwinCAT HMI. The HMI counts array elements from 0, that is why
+// the arrays begin with 0, too: then 1 is the first part and the axis A1 on both sides.
+TYPE ST_Hmi :
+STRUCT
+    // ---- commands, written by the HMI ----
+    bRestart : BOOL;                       // begin again and clear errors, the PLC sets it back to FALSE
+    bRepeat  : BOOL := TRUE;               // begin again by itself when all parts are on the right
+    fSpeed   : LREAL := 100.0;             // speed of the robot in percent, 0 = it stands still
+    // ---- state, written by the PLC ----
+    bOk      : BOOL;                       // connected to the simulator, the sequence runs
+    bError   : BOOL;                       // the robot has stopped with an error
+    sInfo    : STRING(63);                 // state as text
+    nStep    : INT;                        // step of the sequence in MAIN
+    nIndex   : INT;                        // part in progress, 1..6
+    aName    : ARRAY[0..6] OF STRING(31);  // 1..6: names of the parts in the simulator
+    aPlaced  : ARRAY[0..6] OF BOOL;        // 1..6: this part is in its place on the right
+    bGripper : BOOL;                       // the gripper is closed
+    aAxes    : ARRAY[0..6] OF LREAL;       // 1..6: positions of the axes A1..A6 in deg
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

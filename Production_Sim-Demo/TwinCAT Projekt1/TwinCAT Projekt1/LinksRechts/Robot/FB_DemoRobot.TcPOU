@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="FB_DemoRobot" Id="{0efb82f2-3bdc-50bb-8fd6-05150b8b4eaa}" SpecialFunc="None">
+    <Declaration><![CDATA[// Six PTP axes that start and stop together, and the joint angles for a gripper that
+// points straight down. It stands in for a kinematic transformation (TF5113) and can
+// do just what the examples need: no straight lines, no tilted parts.
+FUNCTION_BLOCK FB_DemoRobot
+VAR_INPUT
+    bEnable   : BOOL;                                // switch the axes on
+    fOverride : LREAL := 100.0;                      // speed in percent, 0 = the robot stands still
+END_VAR
+VAR_IN_OUT
+    aAxes     : ARRAY[1..6] OF AXIS_REF;             // NC axes A1..A6 in deg
+END_VAR
+VAR_OUTPUT
+    bReady    : BOOL;                                // all axes are switched on
+    bError    : BOOL;                                // no more motions until Reset()
+    sInfo     : STRING(63);                          // reason of the error
+END_VAR
+VAR
+    nState    : INT;                                 // 0 = idle, 1 = start, 2 = moving, 3 = arrived
+    aTarget   : ARRAY[1..6] OF LREAL;                // joint angles at the end of the motion in deg
+    aWay      : ARRAY[1..6] OF LREAL;                // way of each axis in deg
+    fSpeed    : LREAL;                               // speed of all axes, in ways per second
+    fRamp     : LREAL;                               // acceleration of all axes, in ways per second^2
+    bArrived  : BOOL;                                // every axis is at its target
+    bReset    : BOOL;                                // Reset() was called in this cycle
+    aReset    : ARRAY[1..6] OF MC_Reset;             // clears the error of an axis
+    aPower    : ARRAY[1..6] OF MC_Power;             // switches the axes on
+    bFault    : BOOL;                                // an axis cannot be switched on
+    tonFault  : TON;                                 // for a whole second: clearing takes some cycles
+    aMove     : ARRAY[1..6] OF MC_MoveAbsolute;      // moves the axes
+    i         : INT;                                 // axis
+END_VAR
+VAR CONSTANT
+    // ---- dimensions of the robot in mm, names as in TF5113 ----
+    L1        : LREAL := 270.0;                      // A2 to A3
+    L2        : LREAL := 295.0;                      // A3 to A5
+    L3        : LREAL := 80.0;                       // A5 to the flange
+    D1        : LREAL := 75.0;                       // A1 to A2, horizontal
+    D3        : LREAL := 30.0;                       // A3 to A5, across the lower arm
+    TOOL      : LREAL := 94.0;                       // flange to the gripper centre
+    // ---- motion ----
+    MAX_SPEED : ARRAY[1..6] OF LREAL                 // deg/s
+                := [260.0, 230.0, 280.0, 420.0, 420.0, 540.0];
+    MAX_RAMP  : ARRAY[1..6] OF LREAL                 // deg/s^2
+                := [1300.0, 1150.0, 1400.0, 2100.0, 2100.0, 2700.0];
+    MIN_WAY   : LREAL := 0.001;                      // an axis with a shorter way stands still, in deg
+    HOME_POS  : ARRAY[1..6] OF LREAL                 // gripper points down in front of the robot, in deg
+                := [0.0, 0.0, 90.0, 0.0, 90.0, 0.0];
+    RAD_DEG   : LREAL := 57.29577951308232;          // factor rad -> deg
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// ---- power ----
+bReady := TRUE;
+bFault := FALSE;
+FOR i := 1 TO 6 DO
+    aReset[i](Axis := aAxes[i], Execute := bReset AND aAxes[i].NcToPlc.ErrorCode <> 0);
+    aPower[i](Axis := aAxes[i], Enable := bEnable, Enable_Positive := bEnable, Enable_Negative := bEnable,
+              Override := fOverride);
+    bReady := bReady AND aPower[i].Status;
+    bFault := bFault OR aPower[i].Error;
+END_FOR
+tonFault(IN := bFault AND NOT bReset, PT := T#1S);
+IF tonFault.Q THEN
+    bError := TRUE;
+    sInfo := 'A robot axis cannot be switched on';
+END_IF
+bReset := FALSE;
+
+// ---- start: speed and ramp in proportion to the way, so all axes need the same time ----
+IF nState = 1 AND bReady THEN
+    fSpeed := 1000.0;
+    fRamp := 10000.0;
+    FOR i := 1 TO 6 DO
+        aWay[i] := ABS(aTarget[i] - aAxes[i].NcToPlc.SetPos);
+        IF aWay[i] > MIN_WAY THEN
+            fSpeed := MIN(fSpeed, MAX_SPEED[i] / aWay[i]);
+            fRamp := MIN(fRamp, MAX_RAMP[i] / aWay[i]);
+        END_IF
+    END_FOR
+    nState := 2;
+END_IF
+
+// ---- motion ----
+bArrived := TRUE;
+FOR i := 1 TO 6 DO
+    aMove[i](Axis := aAxes[i],
+             Execute := nState = 2 AND aWay[i] > MIN_WAY,
+             Position := aTarget[i],
+             Velocity := fSpeed * aWay[i],
+             Acceleration := fRamp * aWay[i],
+             Deceleration := fRamp * aWay[i],
+             Jerk := 20.0 * fRamp * aWay[i]);
+    bArrived := bArrived AND (aMove[i].Done OR aWay[i] <= MIN_WAY);
+    IF aMove[i].Error THEN
+        bError := TRUE;
+        sInfo := 'A robot axis reports an error';
+    END_IF
+END_FOR
+IF nState = 2 AND bArrived THEN
+    nState := 3;
+END_IF]]></ST>
+    </Implementation>
+    <Method Name="MoveJ" Id="{df4989dc-21f7-53ee-b372-a973f7dbc1e6}">
+      <Declaration><![CDATA[// Move the axes to these joint angles. Call it until the result is TRUE.
+METHOD MoveJ : BOOL
+VAR_INPUT
+    aJoints : ARRAY[1..6] OF LREAL;  // A1..A6 in deg
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT bError THEN
+    CASE nState OF
+    0:  // a new motion, the block starts it in this cycle
+        aTarget := aJoints;
+        nState := 1;
+
+    3:  // arrived
+        nState := 0;
+        MoveJ := TRUE;
+    END_CASE
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Move" Id="{4baa182e-c7d0-545b-91c9-4844208bed66}">
+      <Declaration><![CDATA[// Move the gripper to a pose in the machine coordinate system (MCS) of the robot, it
+// points down and is turned like the pose. Call it until the result is TRUE.
+METHOD Move : BOOL
+VAR_INPUT
+    stPose  : ST_SimPose;            // goal of the gripper centre
+    fAbove  : LREAL;                 // stop that far above the goal, in mm
+END_VAR
+VAR
+    aJoints : ARRAY[1..6] OF LREAL;  // A1..A6 in deg
+    fOut    : LREAL;                 // horizontal distance from A2 to A5 in mm
+    fUp     : LREAL;                 // height of A5 above A2 in mm
+    fLower  : LREAL;                 // distance from A3 to A5 in mm
+    fCos    : LREAL;                 // cosine of the angle between upper and lower arm
+    fElbow  : LREAL;                 // angle between upper and lower arm in rad
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[fOut := SQRT(stPose.fX * stPose.fX + stPose.fY * stPose.fY) - D1;
+fUp := stPose.fZ + fAbove + TOOL + L3;
+fLower := SQRT(L2 * L2 + D3 * D3);
+fCos := (fOut * fOut + fUp * fUp - L1 * L1 - fLower * fLower) / (2.0 * L1 * fLower);
+IF ABS(fCos) > 1.0 THEN
+    bError := TRUE;
+    sInfo := 'The target is out of the reach of the robot';
+    RETURN;
+END_IF
+
+fElbow := ACOS(fCos);
+aJoints[1] := F_SimAtan2(stPose.fY, stPose.fX) * RAD_DEG;
+aJoints[2] := (F_SimAtan2(fOut, fUp) - F_SimAtan2(fLower * SIN(fElbow), L1 + fLower * fCos)) * RAD_DEG;
+aJoints[3] := (fElbow + F_SimAtan2(D3, L2)) * RAD_DEG;
+aJoints[4] := 0.0;
+aJoints[5] := 180.0 - aJoints[2] - aJoints[3];
+aJoints[6] := aJoints[1] - stPose.fU + 180.0;
+WHILE aJoints[6] > 180.0 DO
+    aJoints[6] := aJoints[6] - 360.0;
+END_WHILE
+Move := MoveJ(aJoints);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Home" Id="{d28ae10c-4f50-5fcf-8b07-e04dc907587d}">
+      <Declaration><![CDATA[// Move to the home position. Call it until the result is TRUE.
+METHOD Home : BOOL]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Home := MoveJ(HOME_POS);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Reset" Id="{6856b30d-404e-5061-8fce-fadc42f563db}">
+      <Declaration><![CDATA[// Forget the present motion and an error, also that of an axis
+METHOD Reset]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[bReset := TRUE;
+nState := 0;
+bError := FALSE;
+sInfo := '';]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

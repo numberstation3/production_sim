@@ -1,0 +1,378 @@
+<div id="ProductionSimDemo" data-tchmi-type="TcHmi.Controls.System.TcHmiContent" data-tchmi-top="0" data-tchmi-left="0" data-tchmi-width="100" data-tchmi-width-unit="%" data-tchmi-height="100" data-tchmi-height-unit="%" data-tchmi-min-height="880" data-tchmi-min-height-unit="px" data-tchmi-min-width="1040" data-tchmi-min-width-unit="px">
+  <div id="TcHmiTextblock_ProductionSimDemo_1" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-height="48" data-tchmi-height-unit="px" data-tchmi-left="32" data-tchmi-left-unit="px" data-tchmi-text="%l%L_ProductionSimDemo%/l%" data-tchmi-top="16" data-tchmi-top-unit="px" data-tchmi-width-unit="px" data-tchmi-word-wrap="True" data-tchmi-right="0">
+    <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+      ["headline-2"]
+    </script>
+  </div>
+
+  <div id="TcHmiContainer_ProductionSimDemo_State" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="16" data-tchmi-left-unit="px" data-tchmi-top="64" data-tchmi-top-unit="px" data-tchmi-right="16" data-tchmi-right-unit="px" data-tchmi-height="88" data-tchmi-height-unit="px">
+    <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+      ["background-container"]
+    </script>
+    <div id="TcHmiEllipse_ProductionSimDemo_State" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiEllipse" data-tchmi-left="16" data-tchmi-left-unit="px" data-tchmi-top="16" data-tchmi-top-unit="px" data-tchmi-width="24" data-tchmi-width-unit="px" data-tchmi-height="24" data-tchmi-height-unit="px" data-tchmi-fill-color="%f%%s%ADS.PLC1.MAIN.stHmi::bError%/s% ? {color: 'var(--tchmi-error-color)'} : (%s%ADS.PLC1.MAIN.stHmi::bOk%/s% ? (%s%ADS.PLC1.MAIN.stHmi::fSpeed%/s% > 0 ? {color: 'var(--tchmi-ready-color)'} : {color: 'var(--tchmi-warning-color)'}) : {color: 'var(--tchmi-warning-color)'})%/f%">
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_State" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%f%%s%ADS.PLC1.MAIN.stHmi::bError%/s% ? 'Fehler, der Roboter steht' : (%s%ADS.PLC1.MAIN.stHmi::bOk%/s% ? (%s%ADS.PLC1.MAIN.stHmi::fSpeed%/s% > 0 ? 'Ablauf l&#228;uft' : 'Angehalten, das Tempo steht auf 0') : 'Wartet auf den Simulator')%/f%" data-tchmi-word-wrap="true" data-tchmi-left="56" data-tchmi-left-unit="px" data-tchmi-top="12" data-tchmi-top-unit="px" data-tchmi-right="16" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["headline-3", "text-color-container"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_NoValues" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Noch keine Werte von der SPS: Symbol MAIN.stHmi zuordnen, AmsNetId pr&#252;fen" data-tchmi-word-wrap="true" data-tchmi-left="56" data-tchmi-left-unit="px" data-tchmi-top="12" data-tchmi-top-unit="px" data-tchmi-right="16" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-visibility="%f%%s%ADS.PLC1.MAIN.stHmi::bOk%/s% === null ? 'Visible' : 'Collapsed'%/f%" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["headline-3", "text-color-container"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_InfoLabel" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Meldung der SPS:" data-tchmi-word-wrap="true" data-tchmi-left="56" data-tchmi-left-unit="px" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="136" data-tchmi-width-unit="px" data-tchmi-height="28" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_Info" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%s%ADS.PLC1.MAIN.stHmi::sInfo%/s%" data-tchmi-word-wrap="true" data-tchmi-left="192" data-tchmi-left-unit="px" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-right="16" data-tchmi-right-unit="px" data-tchmi-height="28" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+  </div>
+
+  <div id="TcHmiContainer_ProductionSimDemo_Steps" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="16" data-tchmi-left-unit="px" data-tchmi-top="168" data-tchmi-top-unit="px" data-tchmi-right="16" data-tchmi-right-unit="px" data-tchmi-height="112" data-tchmi-height-unit="px">
+    <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+      ["background-container"]
+    </script>
+    <div id="TcHmiTextblock_ProductionSimDemo_Steps" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Ablauf" data-tchmi-word-wrap="true" data-tchmi-left="16" data-tchmi-left-unit="px" data-tchmi-top="8" data-tchmi-top-unit="px" data-tchmi-width="45" data-tchmi-width-unit="%" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["headline-3", "text-color-container"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_Index" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%f%%s%ADS.PLC1.MAIN.stHmi::nIndex%/s% > 0 ? 'Teil ' + %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% + ' von 6' : ''%/f%" data-tchmi-word-wrap="true" data-tchmi-right="16" data-tchmi-right-unit="px" data-tchmi-top="8" data-tchmi-top-unit="px" data-tchmi-width="45" data-tchmi-width-unit="%" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-horizontal-alignment="Right" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_Step_Home" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Grundstellung" data-tchmi-word-wrap="true" data-tchmi-left="1.0" data-tchmi-left-unit="%" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="11.8125" data-tchmi-width-unit="%" data-tchmi-height="48" data-tchmi-height-unit="px" data-tchmi-text-horizontal-alignment="Center" data-tchmi-background-color="%f%(%s%ADS.PLC1.MAIN.stHmi::nStep%/s% === 0 ? true : %s%ADS.PLC1.MAIN.stHmi::nStep%/s% === 30) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-3)'}%/f%" data-tchmi-text-color="%f%(%s%ADS.PLC1.MAIN.stHmi::nStep%/s% === 0 ? true : %s%ADS.PLC1.MAIN.stHmi::nStep%/s% === 30) ? {color: 'var(--tchmi-highlight-button-text-color)'} : null%/f%" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_Step_ToPart" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Teil anfahren" data-tchmi-word-wrap="true" data-tchmi-left="13.3125" data-tchmi-left-unit="%" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="11.8125" data-tchmi-width-unit="%" data-tchmi-height="48" data-tchmi-height-unit="px" data-tchmi-text-horizontal-alignment="Center" data-tchmi-background-color="%f%(%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? 13 > %s%ADS.PLC1.MAIN.stHmi::nStep%/s% : false) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-3)'}%/f%" data-tchmi-text-color="%f%(%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? 13 > %s%ADS.PLC1.MAIN.stHmi::nStep%/s% : false) ? {color: 'var(--tchmi-highlight-button-text-color)'} : null%/f%" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_Step_Grip" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Greifen" data-tchmi-word-wrap="true" data-tchmi-left="25.625" data-tchmi-left-unit="%" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="11.8125" data-tchmi-width-unit="%" data-tchmi-height="48" data-tchmi-height-unit="px" data-tchmi-text-horizontal-alignment="Center" data-tchmi-background-color="%f%(%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 13 ? 15 > %s%ADS.PLC1.MAIN.stHmi::nStep%/s% : false) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-3)'}%/f%" data-tchmi-text-color="%f%(%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 13 ? 15 > %s%ADS.PLC1.MAIN.stHmi::nStep%/s% : false) ? {color: 'var(--tchmi-highlight-button-text-color)'} : null%/f%" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_Step_Lift" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Anheben" data-tchmi-word-wrap="true" data-tchmi-left="37.9375" data-tchmi-left-unit="%" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="11.8125" data-tchmi-width-unit="%" data-tchmi-height="48" data-tchmi-height-unit="px" data-tchmi-text-horizontal-alignment="Center" data-tchmi-background-color="%f%%s%ADS.PLC1.MAIN.stHmi::nStep%/s% === 15 ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-3)'}%/f%" data-tchmi-text-color="%f%%s%ADS.PLC1.MAIN.stHmi::nStep%/s% === 15 ? {color: 'var(--tchmi-highlight-button-text-color)'} : null%/f%" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_Step_ToPlace" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Platz anfahren" data-tchmi-word-wrap="true" data-tchmi-left="50.25" data-tchmi-left-unit="%" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="11.8125" data-tchmi-width-unit="%" data-tchmi-height="48" data-tchmi-height-unit="px" data-tchmi-text-horizontal-alignment="Center" data-tchmi-background-color="%f%(%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 20 ? 23 > %s%ADS.PLC1.MAIN.stHmi::nStep%/s% : false) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-3)'}%/f%" data-tchmi-text-color="%f%(%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 20 ? 23 > %s%ADS.PLC1.MAIN.stHmi::nStep%/s% : false) ? {color: 'var(--tchmi-highlight-button-text-color)'} : null%/f%" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_Step_Release" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Absetzen" data-tchmi-word-wrap="true" data-tchmi-left="62.5625" data-tchmi-left-unit="%" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="11.8125" data-tchmi-width-unit="%" data-tchmi-height="48" data-tchmi-height-unit="px" data-tchmi-text-horizontal-alignment="Center" data-tchmi-background-color="%f%(%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 23 ? 25 > %s%ADS.PLC1.MAIN.stHmi::nStep%/s% : false) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-3)'}%/f%" data-tchmi-text-color="%f%(%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 23 ? 25 > %s%ADS.PLC1.MAIN.stHmi::nStep%/s% : false) ? {color: 'var(--tchmi-highlight-button-text-color)'} : null%/f%" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_Step_Up" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Hochfahren" data-tchmi-word-wrap="true" data-tchmi-left="74.875" data-tchmi-left-unit="%" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="11.8125" data-tchmi-width-unit="%" data-tchmi-height="48" data-tchmi-height-unit="px" data-tchmi-text-horizontal-alignment="Center" data-tchmi-background-color="%f%%s%ADS.PLC1.MAIN.stHmi::nStep%/s% === 25 ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-3)'}%/f%" data-tchmi-text-color="%f%%s%ADS.PLC1.MAIN.stHmi::nStep%/s% === 25 ? {color: 'var(--tchmi-highlight-button-text-color)'} : null%/f%" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+    <div id="TcHmiTextblock_ProductionSimDemo_Step_Pause" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Pause" data-tchmi-word-wrap="true" data-tchmi-left="87.1875" data-tchmi-left-unit="%" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="11.8125" data-tchmi-width-unit="%" data-tchmi-height="48" data-tchmi-height-unit="px" data-tchmi-text-horizontal-alignment="Center" data-tchmi-background-color="%f%%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 40 ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-3)'}%/f%" data-tchmi-text-color="%f%%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 40 ? {color: 'var(--tchmi-highlight-button-text-color)'} : null%/f%" data-tchmi-text-vertical-alignment="Center">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["text-color-container", "text-size-default"]
+      </script>
+    </div>
+  </div>
+
+  <div id="TcHmiContainer_ProductionSimDemo_Main" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="16" data-tchmi-left-unit="px" data-tchmi-top="296" data-tchmi-top-unit="px" data-tchmi-right="16" data-tchmi-right-unit="px" data-tchmi-height="344" data-tchmi-height-unit="px">
+    <div id="TcHmiContainer_ProductionSimDemo_Parts" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="0" data-tchmi-left-unit="px" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-width="31" data-tchmi-width-unit="%" data-tchmi-height="344" data-tchmi-height-unit="px">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["background-container"]
+      </script>
+      <div id="TcHmiTextblock_ProductionSimDemo_Parts" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Teile" data-tchmi-word-wrap="true" data-tchmi-left="16" data-tchmi-left-unit="px" data-tchmi-top="8" data-tchmi-top-unit="px" data-tchmi-width="45" data-tchmi-width-unit="%" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+        <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+          ["headline-3", "text-color-container"]
+        </script>
+      </div>
+      <div id="TcHmiContainer_ProductionSimDemo_Part_1" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="3.25" data-tchmi-left-unit="%" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="45.75" data-tchmi-width-unit="%" data-tchmi-height="84" data-tchmi-height-unit="px">
+        <script data-tchmi-target-attribute="data-tchmi-background-color" type="application/json">
+          {
+            "color": "var(--tchmi-background-color-3)"
+          }
+        </script>
+        <div id="TcHmiRectangle_ProductionSimDemo_Part_1" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiRectangle" data-tchmi-left="0" data-tchmi-left-unit="px" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-width="8" data-tchmi-width-unit="px" data-tchmi-height="84" data-tchmi-height-unit="px" data-tchmi-fill-color="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[1]%/s% ? {color: 'var(--tchmi-ready-color)'} : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 1 : false) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-2)'})%/f%">
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartName_1" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%s%ADS.PLC1.MAIN.stHmi::aName[1]%/s%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="10" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartState_1" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[1]%/s% ? 'am Platz' : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 1 : false) ? 'in Arbeit' : 'wartet links')%/f%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="42" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+      </div>
+      <div id="TcHmiContainer_ProductionSimDemo_Part_2" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="51.0" data-tchmi-left-unit="%" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-width="45.75" data-tchmi-width-unit="%" data-tchmi-height="84" data-tchmi-height-unit="px">
+        <script data-tchmi-target-attribute="data-tchmi-background-color" type="application/json">
+          {
+            "color": "var(--tchmi-background-color-3)"
+          }
+        </script>
+        <div id="TcHmiRectangle_ProductionSimDemo_Part_2" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiRectangle" data-tchmi-left="0" data-tchmi-left-unit="px" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-width="8" data-tchmi-width-unit="px" data-tchmi-height="84" data-tchmi-height-unit="px" data-tchmi-fill-color="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[2]%/s% ? {color: 'var(--tchmi-ready-color)'} : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 2 : false) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-2)'})%/f%">
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartName_2" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%s%ADS.PLC1.MAIN.stHmi::aName[2]%/s%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="10" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartState_2" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[2]%/s% ? 'am Platz' : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 2 : false) ? 'in Arbeit' : 'wartet links')%/f%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="42" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+      </div>
+      <div id="TcHmiContainer_ProductionSimDemo_Part_3" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="3.25" data-tchmi-left-unit="%" data-tchmi-top="144" data-tchmi-top-unit="px" data-tchmi-width="45.75" data-tchmi-width-unit="%" data-tchmi-height="84" data-tchmi-height-unit="px">
+        <script data-tchmi-target-attribute="data-tchmi-background-color" type="application/json">
+          {
+            "color": "var(--tchmi-background-color-3)"
+          }
+        </script>
+        <div id="TcHmiRectangle_ProductionSimDemo_Part_3" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiRectangle" data-tchmi-left="0" data-tchmi-left-unit="px" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-width="8" data-tchmi-width-unit="px" data-tchmi-height="84" data-tchmi-height-unit="px" data-tchmi-fill-color="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[3]%/s% ? {color: 'var(--tchmi-ready-color)'} : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 3 : false) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-2)'})%/f%">
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartName_3" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%s%ADS.PLC1.MAIN.stHmi::aName[3]%/s%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="10" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartState_3" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[3]%/s% ? 'am Platz' : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 3 : false) ? 'in Arbeit' : 'wartet links')%/f%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="42" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+      </div>
+      <div id="TcHmiContainer_ProductionSimDemo_Part_4" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="51.0" data-tchmi-left-unit="%" data-tchmi-top="144" data-tchmi-top-unit="px" data-tchmi-width="45.75" data-tchmi-width-unit="%" data-tchmi-height="84" data-tchmi-height-unit="px">
+        <script data-tchmi-target-attribute="data-tchmi-background-color" type="application/json">
+          {
+            "color": "var(--tchmi-background-color-3)"
+          }
+        </script>
+        <div id="TcHmiRectangle_ProductionSimDemo_Part_4" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiRectangle" data-tchmi-left="0" data-tchmi-left-unit="px" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-width="8" data-tchmi-width-unit="px" data-tchmi-height="84" data-tchmi-height-unit="px" data-tchmi-fill-color="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[4]%/s% ? {color: 'var(--tchmi-ready-color)'} : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 4 : false) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-2)'})%/f%">
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartName_4" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%s%ADS.PLC1.MAIN.stHmi::aName[4]%/s%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="10" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartState_4" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[4]%/s% ? 'am Platz' : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 4 : false) ? 'in Arbeit' : 'wartet links')%/f%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="42" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+      </div>
+      <div id="TcHmiContainer_ProductionSimDemo_Part_5" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="3.25" data-tchmi-left-unit="%" data-tchmi-top="240" data-tchmi-top-unit="px" data-tchmi-width="45.75" data-tchmi-width-unit="%" data-tchmi-height="84" data-tchmi-height-unit="px">
+        <script data-tchmi-target-attribute="data-tchmi-background-color" type="application/json">
+          {
+            "color": "var(--tchmi-background-color-3)"
+          }
+        </script>
+        <div id="TcHmiRectangle_ProductionSimDemo_Part_5" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiRectangle" data-tchmi-left="0" data-tchmi-left-unit="px" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-width="8" data-tchmi-width-unit="px" data-tchmi-height="84" data-tchmi-height-unit="px" data-tchmi-fill-color="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[5]%/s% ? {color: 'var(--tchmi-ready-color)'} : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 5 : false) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-2)'})%/f%">
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartName_5" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%s%ADS.PLC1.MAIN.stHmi::aName[5]%/s%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="10" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartState_5" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[5]%/s% ? 'am Platz' : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 5 : false) ? 'in Arbeit' : 'wartet links')%/f%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="42" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+      </div>
+      <div id="TcHmiContainer_ProductionSimDemo_Part_6" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="51.0" data-tchmi-left-unit="%" data-tchmi-top="240" data-tchmi-top-unit="px" data-tchmi-width="45.75" data-tchmi-width-unit="%" data-tchmi-height="84" data-tchmi-height-unit="px">
+        <script data-tchmi-target-attribute="data-tchmi-background-color" type="application/json">
+          {
+            "color": "var(--tchmi-background-color-3)"
+          }
+        </script>
+        <div id="TcHmiRectangle_ProductionSimDemo_Part_6" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiRectangle" data-tchmi-left="0" data-tchmi-left-unit="px" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-width="8" data-tchmi-width-unit="px" data-tchmi-height="84" data-tchmi-height-unit="px" data-tchmi-fill-color="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[6]%/s% ? {color: 'var(--tchmi-ready-color)'} : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 6 : false) ? {color: 'var(--tchmi-highlight-button-background)'} : {color: 'var(--tchmi-background-color-2)'})%/f%">
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartName_6" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%s%ADS.PLC1.MAIN.stHmi::aName[6]%/s%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="10" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+        <div id="TcHmiTextblock_ProductionSimDemo_PartState_6" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%f%%s%ADS.PLC1.MAIN.stHmi::aPlaced[6]%/s% ? 'am Platz' : ((%s%ADS.PLC1.MAIN.stHmi::nStep%/s% >= 10 ? %s%ADS.PLC1.MAIN.stHmi::nIndex%/s% === 6 : false) ? 'in Arbeit' : 'wartet links')%/f%" data-tchmi-word-wrap="true" data-tchmi-left="20" data-tchmi-left-unit="px" data-tchmi-top="42" data-tchmi-top-unit="px" data-tchmi-right="8" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+          <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+            ["text-color-container", "text-size-default"]
+          </script>
+        </div>
+      </div>
+    </div>
+    <div id="TcHmiContainer_ProductionSimDemo_Robot" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="32" data-tchmi-left-unit="%" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-width="40" data-tchmi-width-unit="%" data-tchmi-height="344" data-tchmi-height-unit="px">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["background-container"]
+      </script>
+      <div id="TcHmiTextblock_ProductionSimDemo_Robot" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Roboter" data-tchmi-word-wrap="true" data-tchmi-left="16" data-tchmi-left-unit="px" data-tchmi-top="8" data-tchmi-top-unit="px" data-tchmi-width="45" data-tchmi-width-unit="%" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+        <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+          ["headline-3", "text-color-container"]
+        </script>
+      </div>
+      <div id="TcHmiTextblock_ProductionSimDemo_Gripper" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="%f%%s%ADS.PLC1.MAIN.stHmi::bGripper%/s% ? 'Greifer geschlossen' : 'Greifer offen'%/f%" data-tchmi-word-wrap="true" data-tchmi-right="16" data-tchmi-right-unit="px" data-tchmi-top="8" data-tchmi-top-unit="px" data-tchmi-width="45" data-tchmi-width-unit="%" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-horizontal-alignment="Right" data-tchmi-text-vertical-alignment="Center">
+        <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+          ["text-color-container", "text-size-default"]
+        </script>
+      </div>
+      <div id="TcHmiLinearGauge_ProductionSimDemo_Axis_1" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiLinearGauge" data-tchmi-left="1" data-tchmi-left-unit="%" data-tchmi-top="44" data-tchmi-top-unit="px" data-tchmi-width="49" data-tchmi-width-unit="%" data-tchmi-height="94" data-tchmi-height-unit="px" data-tchmi-value="%s%ADS.PLC1.MAIN.stHmi::aAxes[1]%/s%" data-tchmi-min-value="-180" data-tchmi-max-value="180" data-tchmi-start-from-zero="true" data-tchmi-show-labels="true" data-tchmi-label-range="90" data-tchmi-show-ticks="true" data-tchmi-show-value-text="true" data-tchmi-decimal-digits="1" data-tchmi-unit="A1 in &#176;">
+        <script data-tchmi-target-attribute="data-tchmi-tick-definition" type="application/json">
+          {
+            "mainTickRange": 90,
+            "subTickRange": 30
+          }
+        </script>
+      </div>
+      <div id="TcHmiLinearGauge_ProductionSimDemo_Axis_2" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiLinearGauge" data-tchmi-left="50" data-tchmi-left-unit="%" data-tchmi-top="44" data-tchmi-top-unit="px" data-tchmi-width="49" data-tchmi-width-unit="%" data-tchmi-height="94" data-tchmi-height-unit="px" data-tchmi-value="%s%ADS.PLC1.MAIN.stHmi::aAxes[2]%/s%" data-tchmi-min-value="-180" data-tchmi-max-value="180" data-tchmi-start-from-zero="true" data-tchmi-show-labels="true" data-tchmi-label-range="90" data-tchmi-show-ticks="true" data-tchmi-show-value-text="true" data-tchmi-decimal-digits="1" data-tchmi-unit="A2 in &#176;">
+        <script data-tchmi-target-attribute="data-tchmi-tick-definition" type="application/json">
+          {
+            "mainTickRange": 90,
+            "subTickRange": 30
+          }
+        </script>
+      </div>
+      <div id="TcHmiLinearGauge_ProductionSimDemo_Axis_3" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiLinearGauge" data-tchmi-left="1" data-tchmi-left-unit="%" data-tchmi-top="142" data-tchmi-top-unit="px" data-tchmi-width="49" data-tchmi-width-unit="%" data-tchmi-height="94" data-tchmi-height-unit="px" data-tchmi-value="%s%ADS.PLC1.MAIN.stHmi::aAxes[3]%/s%" data-tchmi-min-value="-180" data-tchmi-max-value="180" data-tchmi-start-from-zero="true" data-tchmi-show-labels="true" data-tchmi-label-range="90" data-tchmi-show-ticks="true" data-tchmi-show-value-text="true" data-tchmi-decimal-digits="1" data-tchmi-unit="A3 in &#176;">
+        <script data-tchmi-target-attribute="data-tchmi-tick-definition" type="application/json">
+          {
+            "mainTickRange": 90,
+            "subTickRange": 30
+          }
+        </script>
+      </div>
+      <div id="TcHmiLinearGauge_ProductionSimDemo_Axis_4" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiLinearGauge" data-tchmi-left="50" data-tchmi-left-unit="%" data-tchmi-top="142" data-tchmi-top-unit="px" data-tchmi-width="49" data-tchmi-width-unit="%" data-tchmi-height="94" data-tchmi-height-unit="px" data-tchmi-value="%s%ADS.PLC1.MAIN.stHmi::aAxes[4]%/s%" data-tchmi-min-value="-180" data-tchmi-max-value="180" data-tchmi-start-from-zero="true" data-tchmi-show-labels="true" data-tchmi-label-range="90" data-tchmi-show-ticks="true" data-tchmi-show-value-text="true" data-tchmi-decimal-digits="1" data-tchmi-unit="A4 in &#176;">
+        <script data-tchmi-target-attribute="data-tchmi-tick-definition" type="application/json">
+          {
+            "mainTickRange": 90,
+            "subTickRange": 30
+          }
+        </script>
+      </div>
+      <div id="TcHmiLinearGauge_ProductionSimDemo_Axis_5" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiLinearGauge" data-tchmi-left="1" data-tchmi-left-unit="%" data-tchmi-top="240" data-tchmi-top-unit="px" data-tchmi-width="49" data-tchmi-width-unit="%" data-tchmi-height="94" data-tchmi-height-unit="px" data-tchmi-value="%s%ADS.PLC1.MAIN.stHmi::aAxes[5]%/s%" data-tchmi-min-value="-180" data-tchmi-max-value="180" data-tchmi-start-from-zero="true" data-tchmi-show-labels="true" data-tchmi-label-range="90" data-tchmi-show-ticks="true" data-tchmi-show-value-text="true" data-tchmi-decimal-digits="1" data-tchmi-unit="A5 in &#176;">
+        <script data-tchmi-target-attribute="data-tchmi-tick-definition" type="application/json">
+          {
+            "mainTickRange": 90,
+            "subTickRange": 30
+          }
+        </script>
+      </div>
+      <div id="TcHmiLinearGauge_ProductionSimDemo_Axis_6" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiLinearGauge" data-tchmi-left="50" data-tchmi-left-unit="%" data-tchmi-top="240" data-tchmi-top-unit="px" data-tchmi-width="49" data-tchmi-width-unit="%" data-tchmi-height="94" data-tchmi-height-unit="px" data-tchmi-value="%s%ADS.PLC1.MAIN.stHmi::aAxes[6]%/s%" data-tchmi-min-value="-360" data-tchmi-max-value="360" data-tchmi-start-from-zero="true" data-tchmi-show-labels="true" data-tchmi-label-range="180" data-tchmi-show-ticks="true" data-tchmi-show-value-text="true" data-tchmi-decimal-digits="1" data-tchmi-unit="A6 in &#176;">
+        <script data-tchmi-target-attribute="data-tchmi-tick-definition" type="application/json">
+          {
+            "mainTickRange": 180,
+            "subTickRange": 60
+          }
+        </script>
+      </div>
+    </div>
+    <div id="TcHmiContainer_ProductionSimDemo_Operation" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-left="73" data-tchmi-left-unit="%" data-tchmi-top="0" data-tchmi-top-unit="px" data-tchmi-right="0" data-tchmi-right-unit="px" data-tchmi-height="344" data-tchmi-height-unit="px">
+      <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+        ["background-container"]
+      </script>
+      <div id="TcHmiTextblock_ProductionSimDemo_Operation" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Bedienung" data-tchmi-word-wrap="true" data-tchmi-left="16" data-tchmi-left-unit="px" data-tchmi-top="8" data-tchmi-top-unit="px" data-tchmi-width="45" data-tchmi-width-unit="%" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+        <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+          ["headline-3", "text-color-container"]
+        </script>
+      </div>
+      <div id="TcHmiLinearGauge_ProductionSimDemo_Speed" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiLinearGauge" data-tchmi-left="0" data-tchmi-left-unit="px" data-tchmi-top="48" data-tchmi-top-unit="px" data-tchmi-right="0" data-tchmi-right-unit="px" data-tchmi-height="104" data-tchmi-height-unit="px" data-tchmi-value="%s%ADS.PLC1.MAIN.stHmi::fSpeed|BindingMode=TwoWay|BindingEvent=onUserInteractionFinished%/s%" data-tchmi-min-value="0" data-tchmi-max-value="100" data-tchmi-step="5" data-tchmi-editable="true" data-tchmi-click-anywhere-to-edit="true" data-tchmi-show-labels="true" data-tchmi-label-range="25" data-tchmi-show-ticks="true" data-tchmi-show-value-text="true" data-tchmi-decimal-digits="0" data-tchmi-unit="Tempo in Prozent">
+        <script data-tchmi-target-attribute="data-tchmi-tick-definition" type="application/json">
+          {
+            "mainTickRange": 25,
+            "subTickRange": 5
+          }
+        </script>
+      </div>
+      <div id="TcHmiCheckbox_ProductionSimDemo_Repeat" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiCheckbox" data-tchmi-left="24" data-tchmi-left-unit="px" data-tchmi-top="168" data-tchmi-top-unit="px" data-tchmi-right="16" data-tchmi-right-unit="px" data-tchmi-height="32" data-tchmi-height-unit="px" data-tchmi-state-symbol="%s%ADS.PLC1.MAIN.stHmi::bRepeat%/s%" data-tchmi-text="Nach der Pause wiederholen" data-tchmi-text-vertical-alignment="Center">
+        <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+          ["text-color-container", "text-size-default"]
+        </script>
+      </div>
+      <div id="TcHmiButton_ProductionSimDemo_Restart" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiButton" data-tchmi-left="24" data-tchmi-left-unit="px" data-tchmi-top="216" data-tchmi-top-unit="px" data-tchmi-right="24" data-tchmi-right-unit="px" data-tchmi-height="52" data-tchmi-height-unit="px" data-tchmi-text="%f%%s%ADS.PLC1.MAIN.stHmi::bRestart%/s% ? 'Beginnt gleich' : 'Neu beginnen'%/f%">
+        <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+          ["text-size-default"]
+        </script>
+        <script data-tchmi-target-attribute="data-tchmi-trigger" type="application/json">
+          [
+            {
+              "event": "TcHmiButton_ProductionSimDemo_Restart.onPressed",
+              "actions": [
+                {
+                  "objectType": "WriteToSymbol",
+                  "symbolExpression": "%s%ADS.PLC1.MAIN.stHmi::bRestart%/s%",
+                  "value": {
+                    "objectType": "StaticValue",
+                    "value": true
+                  }
+                }
+              ]
+            }
+          ]
+        </script>
+      </div>
+      <div id="TcHmiTextblock_ProductionSimDemo_RestartHint" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiTextblock" data-tchmi-text="Legt alle Teile nach links zur&#252;ck und quittiert Fehler der Achsen." data-tchmi-word-wrap="true" data-tchmi-left="24" data-tchmi-left-unit="px" data-tchmi-top="276" data-tchmi-top-unit="px" data-tchmi-right="24" data-tchmi-right-unit="px" data-tchmi-height="52" data-tchmi-height-unit="px" data-tchmi-text-vertical-alignment="Center">
+        <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+          ["text-color-container", "text-size-default"]
+        </script>
+      </div>
+    </div>
+  </div>
+
+  <div id="TcHmiContainer_ProductionSimDemo_1" data-tchmi-type="TcHmi.Controls.System.TcHmiContainer" data-tchmi-height-unit="px" data-tchmi-left="16" data-tchmi-left-unit="px" data-tchmi-top="656" data-tchmi-top-unit="px" data-tchmi-width-unit="px" data-tchmi-right-unit="px" data-tchmi-right="16" data-tchmi-bottom="16">
+    <script data-tchmi-target-attribute="data-tchmi-class-names" type="application/json">
+      ["background-container"]
+    </script>
+
+    <div id="TcHmiEventGrid_ProductionSimDemo_1" data-tchmi-type="TcHmi.Controls.Beckhoff.TcHmiEventGrid" data-tchmi-height-unit="px" data-tchmi-left="16" data-tchmi-left-unit="px" data-tchmi-show-menu-bar="True" data-tchmi-top="16" data-tchmi-top-unit="px" data-tchmi-width-unit="px" data-tchmi-right="16" data-tchmi-bottom="16">
+      <script data-tchmi-target-attribute="data-tchmi-filter" type="application/json">
+        []
+      </script>
+      <script data-tchmi-target-attribute="data-tchmi-columns" type="application/json">
+        [
+          {
+            "columnName": "type"
+          },
+          {
+            "columnName": "severity"
+          },
+          {
+            "columnName": "timeAndDateRaised"
+          },
+          {
+            "columnName": "text",
+            "width": 1,
+            "widthUnit": "factor"
+          }
+        ]
+      </script>
+      <script data-tchmi-target-attribute="data-tchmi-sorting" type="application/json">
+        [
+          {
+            "name": "timeRaised",
+            "order": "Descending"
+          }
+        ]
+      </script>
+
+      <script data-tchmi-target-attribute="data-tchmi-background-color" type="application/json">
+        {
+          "color": "None"
+        }
+      </script>
+      <script data-tchmi-target-attribute="data-tchmi-box-shadow" type="application/json">
+        []
+      </script>
+    </div>
+  </div>
+</div>

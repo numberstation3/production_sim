@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <GVL Name="GVL_Sim" Id="{39cf2fc8-4acd-590e-9ba0-ac75a263bf38}">
+    <Declaration><![CDATA[// Interface to the production simulator, which reads and writes it over ADS
+{attribute 'qualified_only'}
+VAR_GLOBAL
+    stCtrl : ST_SimCtrl;                                       // the simulator as a whole
+    aObj   : ARRAY[1..GVL_SimConst.MAX_OBJ] OF ST_SimObject;   // all objects by their number
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

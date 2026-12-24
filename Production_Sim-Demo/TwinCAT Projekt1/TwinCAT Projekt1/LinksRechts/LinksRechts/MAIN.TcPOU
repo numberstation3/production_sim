@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="MAIN" Id="{ba17e179-8a15-5ece-b982-ef906434bd73}" SpecialFunc="None">
+    <Declaration><![CDATA[// Program for the example "Links nach rechts" of the simulator: the robot takes six parts
+// from the left, one after the other, and sets them down in their places on the right.
+// Link aRobot[1]..aRobot[6] with the NC axes "Roboter A1".."Roboter A6" (deg), see
+// docs/04_sps.md.
+PROGRAM MAIN
+VAR
+    // ---- NC axes ----
+    aRobot    : ARRAY[1..6] OF AXIS_REF;    // robot
+    // ---- linked in the simulator ----
+    bGripper  : BOOL;                       // TRUE = close the gripper
+    // ---- operation ----
+    {attribute 'TcHmiSymbol.AddSymbol'}
+    stHmi     : ST_Hmi;                     // commands from the TwinCAT HMI and the state for it
+    // ---- blocks ----
+    fbLink    : FB_SimLink;                 // connection to the simulator
+    fbRobot   : FB_DemoRobot;               // motions of the robot
+    tonPause  : TON;                        // pause at the end
+    // ---- sequence ----
+    nStep     : INT;                        // step
+    nIndex    : INT;                        // part in progress, index in PARTS
+    nPart     : UINT;                       // its number in the simulator
+    stGrip    : ST_SimPose;                 // gripper centre, seen from the origin of the part
+    stPlace   : ST_SimPose;                 // gripper centre, seen from the origin of the right tray
+    stGoal    : ST_SimPose;                 // goal of the gripper in the MCS of the robot
+    nStamp    : UDINT;                      // life count when the gripper got its command
+    bLow      : BOOL;                       // the gripper is down between the parts
+    sInfo     : STRING(63);                 // state as text
+    i         : INT;                        // part or axis
+END_VAR
+VAR CONSTANT
+    LAST      : INT := 6;                   // number of parts
+    PARTS     : ARRAY[1..6] OF UINT := [    // in the order of the places, two in a row
+        E_SimObj.Netzteil_1, E_SimObj.Netzteil_2,
+        E_SimObj.Relais_1, E_SimObj.Relais_2,
+        E_SimObj.Drehgeber_1, E_SimObj.Drehgeber_2];
+    PITCH_X   : LREAL := 90.0;              // from one place to the next in a row in mm
+    PITCH_Y   : LREAL := 70.0;              // from one row to the next in mm
+    GRIP      : LREAL := 14.0;              // gripper centre above the lower side of a part in mm
+    APPROACH  : LREAL := 70.0;              // height above the goal before and after gripping in mm
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// The HMI can begin again: at once above the parts and after an error, else when the robot is up
+bLow := (nStep >= 12 AND nStep <= 15) OR (nStep >= 22 AND nStep <= 25);
+fbLink(bRestart := nStep = 41 OR (stHmi.bRestart AND (fbRobot.bError OR NOT bLow)));
+sInfo := fbLink.sInfo;
+
+IF NOT fbLink.bOk THEN
+    // the simulation begins with its layout again, so does the sequence
+    nStep := 0;
+    fbRobot.Reset();
+    stHmi.bRestart := FALSE;
+ELSE
+    CASE nStep OF
+    0:  // gripper open, robot in its home position
+        bGripper := FALSE;
+        IF fbRobot.Home() THEN
+            nIndex := 1;
+            nStep := 10;
+        END_IF
+
+    10: // where is the next part? Image processing could give its pose instead of the simulator
+        nPart := PARTS[nIndex];
+        stGrip.fZ := GRIP;
+        stGoal := F_SimPoseMul(GVL_Sim.aObj[nPart].stPose, stGrip);
+        GVL_Sim.stCtrl.bCycle := TRUE;      // each part is a cycle for the cycle time
+        nStep := 11;
+
+    11: // above the part
+        IF fbRobot.Move(stGoal, APPROACH) THEN
+            nStep := 12;
+        END_IF
+
+    12: // down
+        IF fbRobot.Move(stGoal, 0.0) THEN
+            bGripper := TRUE;
+            nStamp := GVL_Sim.stCtrl.nLifeCount;
+            nStep := 13;
+        END_IF
+
+    13: // close the gripper; bInPos knows the new value after two counts
+        IF GVL_Sim.stCtrl.nLifeCount - nStamp >= 2 AND GVL_Sim.aObj[E_SimObj.Finger_links].bInPos THEN
+            nStep := 14;
+        END_IF
+
+    14: // from now on the part moves with the gripper
+        IF F_SimAttach(nPart, E_SimObj.Greifer) THEN
+            nStep := 15;
+        END_IF
+
+    15: // up
+        IF fbRobot.Move(stGoal, APPROACH) THEN
+            GVL_Sim.stCtrl.bCycle := FALSE;
+            nStep := 20;
+        END_IF
+
+    20: // where is its place on the right?
+        stPlace.fX := INT_TO_LREAL((nIndex - 1) MOD 2) * PITCH_X;
+        stPlace.fY := INT_TO_LREAL((nIndex - 1) / 2) * PITCH_Y;
+        stPlace.fZ := GRIP;
+        stGoal := F_SimPoseMul(GVL_Sim.aObj[E_SimObj.Ablage_rechts].stPose, stPlace);
+        nStep := 21;
+
+    21: // above its place
+        IF fbRobot.Move(stGoal, APPROACH) THEN
+            nStep := 22;
+        END_IF
+
+    22: // down
+        IF fbRobot.Move(stGoal, 0.0) THEN
+            nStep := 23;
+        END_IF
+
+    23: // from now on the part belongs to the right tray
+        IF F_SimAttach(nPart, E_SimObj.Ablage_rechts) THEN
+            bGripper := FALSE;
+            nStamp := GVL_Sim.stCtrl.nLifeCount;
+            nStep := 24;
+        END_IF
+
+    24: // open the gripper
+        IF GVL_Sim.stCtrl.nLifeCount - nStamp >= 2 AND GVL_Sim.aObj[E_SimObj.Finger_links].bInPos THEN
+            nStep := 25;
+        END_IF
+
+    25: // up, then the next part
+        IF fbRobot.Move(stGoal, APPROACH) THEN
+            IF nIndex < LAST THEN
+                nIndex := nIndex + 1;
+                nStep := 10;
+            ELSE
+                nStep := 30;
+            END_IF
+        END_IF
+
+    30: // all parts are on the right
+        IF fbRobot.Home() THEN
+            nStep := 40;
+        END_IF
+
+    40: // pause
+        IF tonPause.Q AND stHmi.bRepeat THEN
+            nStep := 41;                    // fbLink puts everything back to the left
+        END_IF
+    END_CASE
+    IF fbRobot.bError THEN
+        sInfo := fbRobot.sInfo;
+    END_IF
+END_IF
+tonPause(IN := nStep = 40, PT := T#3S);
+
+// ---- axes, after the sequence: a new motion starts in the same cycle ----
+fbRobot(aAxes := aRobot, bEnable := TRUE, fOverride := stHmi.fSpeed);
+
+// ---- state for the HMI ----
+stHmi.bOk := fbLink.bOk;
+stHmi.bError := fbRobot.bError;
+stHmi.sInfo := sInfo;
+stHmi.nStep := nStep;
+stHmi.nIndex := nIndex;
+stHmi.bGripper := bGripper;
+FOR i := 1 TO MIN(LAST, 6) DO           // the HMI shows six parts
+    stHmi.aName[i] := GVL_Sim.aObj[PARTS[i]].sName;
+    stHmi.aPlaced[i] := GVL_Sim.aObj[PARTS[i]].bMountOk;
+END_FOR
+FOR i := 1 TO 6 DO
+    stHmi.aAxes[i] := aRobot[i].NcToPlc.ActPos;
+END_FOR]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

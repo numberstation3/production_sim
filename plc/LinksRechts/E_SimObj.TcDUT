@@ -8,31 +8,31 @@
 {attribute 'strict'}
 TYPE E_SimObj :
 (
-	World := 0,
-	Arbeitstisch := 1,
-	Roboter := 2,
-	MCS := 3,
-	A1 := 4,
-	A2 := 5,
-	A3 := 6,
-	A4 := 7,
-	A5 := 8,
-	A6 := 9,
-	Greifer := 10,
-	Finger_links := 11,
-	Finger_rechts := 12,
-	TCP := 13,
-	Ablage_links := 14,
-	Ablage_rechts := 15,
-	Netzteil_1 := 16,
-	Netzteil_2 := 17,
-	Relais_1 := 18,
-	Relais_2 := 19,
-	Drehgeber_1 := 20,
-	Drehgeber_2 := 21,
-	Kamerahalter := 22,
-	Kamera_oben := 23,
-	Kamera_am_Greifer := 24
+	World := 0,              // no object: attach a part to it to let it go
+	Arbeitstisch := 1,       // object in the world
+	Roboter := 2,            // robot on "Arbeitstisch"
+	MCS := 3,                // coordinate system on "Roboter"
+	A1 := 4,                 // rotary axis, follows the NC axis "Roboter A1"
+	A2 := 5,                 // rotary axis, follows the NC axis "Roboter A2"
+	A3 := 6,                 // rotary axis, follows the NC axis "Roboter A3"
+	A4 := 7,                 // rotary axis, follows the NC axis "Roboter A4"
+	A5 := 8,                 // rotary axis, follows the NC axis "Roboter A5"
+	A6 := 9,                 // rotary axis, follows the NC axis "Roboter A6"
+	Greifer := 10,           // gripper on "A6"
+	Finger_links := 11,      // linear axis, follows MAIN.bGripper
+	Finger_rechts := 12,     // linear axis, follows MAIN.bGripper
+	TCP := 13,               // coordinate system on "Greifer"
+	Ablage_links := 14,      // object on "Arbeitstisch"
+	Ablage_rechts := 15,     // object on "Arbeitstisch"
+	Netzteil_1 := 16,        // part, its place is on "Ablage rechts"
+	Netzteil_2 := 17,        // part, its place is on "Ablage rechts"
+	Relais_1 := 18,          // part, its place is on "Ablage rechts"
+	Relais_2 := 19,          // part, its place is on "Ablage rechts"
+	Drehgeber_1 := 20,       // part, its place is on "Ablage rechts"
+	Drehgeber_2 := 21,       // part, its place is on "Ablage rechts"
+	Kamerahalter := 22,      // object on "Arbeitstisch"
+	Kamera_oben := 23,       // camera on "Arbeitstisch"
+	Kamera_am_Greifer := 24  // camera on "A6"
 ) UINT;
 END_TYPE
 ]]></Declaration>

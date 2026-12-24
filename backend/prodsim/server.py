@@ -29,7 +29,7 @@ from .camera.process import CameraProcess
 from .demo.stand_in import DEMOS, StandIn
 from .editor import Editor
 from .engine import Engine
-from .model import WORLD, Model, Pose, Scene
+from .model import WORLD, Model, Obj, Pose, Scene
 from .project import Workspace
 from .recorder import Recorder, recording_file, recordings
 from .sim import Event
@@ -690,11 +690,42 @@ def _message(e: Exception) -> str:
     return str(e)
 
 
+def _remark(scene: Scene, o: Obj) -> str:
+    """What this object is, as a comment for the PLC program."""
+    place = f'on "{scene.get(o.parent).name}"' if o.parent != WORLD else "in the world"
+    if o.axis:
+        kind = "rotary axis" if o.axis.type == "rot" else "linear axis"
+        if (link := o.axis.link) and link.name:
+            source = f'the NC axis "{link.name}"' if link.source == "nc" else link.name
+            return f"{kind}, follows {source}"
+    elif o.sensor:
+        kind = "light barrier" if o.sensor.type == "beam" else "sink" if o.sensor.removes else "zone sensor"
+    elif o.magazine:
+        return f'magazine with "{o.magazine.part_type}"'
+    elif o.mount:
+        return f'part, its place is on "{o.mount.to}"'
+    elif o.camera:
+        kind = "camera"
+    elif o.template and (o.template.kind == "gripper" or TEMPLATES[o.template.kind].tc_type):
+        kind = "gripper" if o.template.kind == "gripper" else "robot"
+    else:
+        kind = "object" if o.geometry else "coordinate system"
+    return f"{kind} {place}"
+
+
 def object_enum(ed: Editor) -> str:
     """Enumeration with the numbers of the objects for the PLC program."""
-    objects = {o.id: o.name for o in ed.scene.objects if o.stock_of is None}
-    names = plcif.identifiers(objects)
-    lines = [f"\t{names[i]} := {i}" for i in sorted(objects)]
+    objects = {o.id: o for o in ed.scene.objects if o.stock_of is None}
+    names = plcif.identifiers({i: o.name for i, o in objects.items()})
+    entries = [("World := 0", "no object: attach a part to it to let it go")]
+    for i, o in sorted(objects.items()):
+        changed = names[i].replace("_", " ") != o.name  # e.g. ae instead of a German umlaut
+        entries.append((f"{names[i]} := {i}", (f'"{o.name}", ' if changed else "") + _remark(ed.scene, o)))
+    width = max(len(code) for code, _ in entries) + 2
+    lines = [
+        f"\t{code + ',' * (n < len(entries)):{width}}// {' '.join(remark.split()).replace(']]>', ']]')}"
+        for n, (code, remark) in enumerate(entries, 1)
+    ]
     guid = uuid.uuid5(uuid.NAMESPACE_URL, f"prodsim/{ed.project.name}/E_SimObj")
     text = f"""<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
@@ -706,8 +737,7 @@ def object_enum(ed: Editor) -> str:
 {{attribute 'strict'}}
 TYPE E_SimObj :
 (
-	World := 0{"," if lines else ""}
-{("," + chr(10)).join(lines)}
+{chr(10).join(lines)}
 ) UINT;
 END_TYPE
 ]]></Declaration>

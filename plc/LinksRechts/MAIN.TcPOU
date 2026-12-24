@@ -11,8 +11,9 @@ VAR
     aRobot    : ARRAY[1..6] OF AXIS_REF;    // robot
     // ---- linked in the simulator ----
     bGripper  : BOOL;                       // TRUE = close the gripper
-    // ---- setting ----
-    bRepeat   : BOOL := TRUE;               // begin again when all parts are on the right
+    // ---- operation ----
+    {attribute 'TcHmiSymbol.AddSymbol'}
+    stHmi     : ST_Hmi;                     // commands from the TwinCAT HMI and the state for it
     // ---- blocks ----
     fbLink    : FB_SimLink;                 // connection to the simulator
     fbRobot   : FB_DemoRobot;               // motions of the robot
@@ -25,7 +26,9 @@ VAR
     stPlace   : ST_SimPose;                 // gripper centre, seen from the origin of the right tray
     stGoal    : ST_SimPose;                 // goal of the gripper in the MCS of the robot
     nStamp    : UDINT;                      // life count when the gripper got its command
+    bLow      : BOOL;                       // the gripper is down between the parts
     sInfo     : STRING(63);                 // state as text
+    i         : INT;                        // part or axis
 END_VAR
 VAR CONSTANT
     LAST      : INT := 6;                   // number of parts
@@ -39,13 +42,16 @@ VAR CONSTANT
     APPROACH  : LREAL := 70.0;              // height above the goal before and after gripping in mm
 END_VAR]]></Declaration>
     <Implementation>
-      <ST><![CDATA[fbLink(bRestart := nStep = 41);
+      <ST><![CDATA[// The HMI can begin again: at once above the parts and after an error, else when the robot is up
+bLow := (nStep >= 12 AND nStep <= 15) OR (nStep >= 22 AND nStep <= 25);
+fbLink(bRestart := nStep = 41 OR (stHmi.bRestart AND (fbRobot.bError OR NOT bLow)));
 sInfo := fbLink.sInfo;
 
 IF NOT fbLink.bOk THEN
     // the simulation begins with its layout again, so does the sequence
     nStep := 0;
     fbRobot.Reset();
+    stHmi.bRestart := FALSE;
 ELSE
     CASE nStep OF
     0:  // gripper open, robot in its home position
@@ -135,7 +141,7 @@ ELSE
         END_IF
 
     40: // pause
-        IF tonPause.Q AND bRepeat THEN
+        IF tonPause.Q AND stHmi.bRepeat THEN
             nStep := 41;                    // fbLink puts everything back to the left
         END_IF
     END_CASE
@@ -146,7 +152,22 @@ END_IF
 tonPause(IN := nStep = 40, PT := T#3S);
 
 // ---- axes, after the sequence: a new motion starts in the same cycle ----
-fbRobot(aAxes := aRobot, bEnable := TRUE);]]></ST>
+fbRobot(aAxes := aRobot, bEnable := TRUE, fOverride := stHmi.fSpeed);
+
+// ---- state for the HMI ----
+stHmi.bOk := fbLink.bOk;
+stHmi.bError := fbRobot.bError;
+stHmi.sInfo := sInfo;
+stHmi.nStep := nStep;
+stHmi.nIndex := nIndex;
+stHmi.bGripper := bGripper;
+FOR i := 1 TO MIN(LAST, 6) DO           // the HMI shows six parts
+    stHmi.aName[i] := GVL_Sim.aObj[PARTS[i]].sName;
+    stHmi.aPlaced[i] := GVL_Sim.aObj[PARTS[i]].bMountOk;
+END_FOR
+FOR i := 1 TO 6 DO
+    stHmi.aAxes[i] := aRobot[i].NcToPlc.ActPos;
+END_FOR]]></ST>
     </Implementation>
   </POU>
 </TcPlcObject>

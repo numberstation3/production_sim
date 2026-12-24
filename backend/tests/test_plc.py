@@ -23,9 +23,27 @@ FOLDERS = {"montage": "Demo", "umsetzen": "LinksRechts"}  # with the programs of
 # ---------------------------------------------------------------------- Tc2_MC2, as far as the demo uses it
 
 
+def _reset(plc, v):
+    """The NC needs more time for it than the simulator for a restart."""
+    state, start = v["Axis"]["NcToPlc"], v["Execute"] and not v["Old"]
+    v["Old"] = v["Execute"]
+    if start:
+        assert state["ErrorCode"]  # a sound axis is left alone
+        v["Busy"], v["Since"] = True, plc.time
+    if v["Busy"] and plc.time - v["Since"] > 0.3:
+        v["Busy"], state["ErrorCode"] = False, 0
+    v["Done"] = v["Execute"] and not v["Busy"]
+
+
 def _power(plc, v):
-    v["Count"] = v["Count"] + 1 if v["Enable"] and v["Enable_Positive"] and v["Enable_Negative"] else 0
-    v["Status"] = v["Axis"]["Enabled"] = v["Count"] > 5
+    axis = v["Axis"]
+    v["Error"] = axis["NcToPlc"]["ErrorCode"] != 0
+    enable = v["Enable"] and v["Enable_Positive"] and v["Enable_Negative"] and not v["Error"]
+    v["Count"] = v["Count"] + 1 if enable else 0
+    v["Status"] = axis["Enabled"] = v["Count"] > 5
+    assert 0 <= v["Override"] <= 100
+    axis["Clock"] += (plc.time - axis["Time"]) * v["Override"] / 100  # time of its motions
+    axis["Time"] = plc.time
 
 
 def _way(t, way, speed, ramp):
@@ -40,25 +58,40 @@ def _way(t, way, speed, ramp):
 
 def _move(plc, v):
     axis, start = v["Axis"], v["Execute"] and not v["Old"]
+    state = axis["NcToPlc"]
     v["Old"] = v["Execute"]
     if start:
         assert axis["Enabled"]
         assert min(v["Velocity"], v["Acceleration"], v["Deceleration"], v["Jerk"]) > 0
-        v["From"], v["To"], v["Since"] = axis["NcToPlc"]["SetPos"], v["Position"], plc.time
+        v["From"], v["To"], v["Since"] = state["SetPos"], v["Position"], axis["Clock"]
         v["Speed"], v["Ramp"], v["Busy"] = v["Velocity"], v["Acceleration"], v["From"] != v["To"]
+    if v["Busy"] and state["ErrorCode"]:
+        v["Busy"], v["Error"] = False, True
     if v["Busy"]:
         way = v["To"] - v["From"]
-        done = _way(plc.time - v["Since"], abs(way), v["Speed"], v["Ramp"])
-        axis["NcToPlc"]["SetPos"] = v["From"] + math.copysign(done, way)
+        done = _way(axis["Clock"] - v["Since"], abs(way), v["Speed"], v["Ramp"])
+        state["SetPos"] = state["ActPos"] = v["From"] + math.copysign(done, way)
         v["Busy"] = done < abs(way)
-    v["Done"] = v["Execute"] and not v["Busy"]
+    v["Error"] = v["Error"] and v["Execute"]
+    v["Done"] = v["Execute"] and not v["Busy"] and not v["Error"]
 
 
 def program(example="montage", *folders):
     """folders: with files that replace the ones of the example."""
     plc = Plc(PLC / "Sim", PLC / "Robot", PLC / FOLDERS[example], *folders)
-    plc.native("NCTOPLC_AXIS_REF", "VAR SetPos : LREAL; END_VAR")
-    plc.native("AXIS_REF", "VAR NcToPlc : NCTOPLC_AXIS_REF; Enabled : BOOL; END_VAR")
+    plc.native("NCTOPLC_AXIS_REF", "VAR SetPos : LREAL; ActPos : LREAL; ErrorCode : UDINT; END_VAR")
+    plc.native(
+        "AXIS_REF",
+        "VAR NcToPlc : NCTOPLC_AXIS_REF; Enabled : BOOL; Clock : LREAL; Time : LREAL; END_VAR",
+    )
+    plc.native(
+        "MC_Reset",
+        """VAR_IN_OUT Axis : AXIS_REF; END_VAR
+        VAR_INPUT Execute : BOOL; END_VAR
+        VAR_OUTPUT Done : BOOL; Busy : BOOL; Error : BOOL; END_VAR
+        VAR Old : BOOL; Since : LREAL; END_VAR""",
+        _reset,
+    )
     plc.native(
         "MC_Power",
         """VAR_IN_OUT Axis : AXIS_REF; END_VAR
@@ -73,7 +106,7 @@ def program(example="montage", *folders):
         VAR_INPUT Execute : BOOL; Position : LREAL; Velocity : LREAL;
         Acceleration : LREAL; Deceleration : LREAL; Jerk : LREAL; END_VAR
         VAR_OUTPUT Done : BOOL; Busy : BOOL; Error : BOOL; END_VAR
-        VAR Old : BOOL; From : LREAL; To : LREAL; Since : TIME; Speed : LREAL; Ramp : LREAL; END_VAR""",
+        VAR Old : BOOL; From : LREAL; To : LREAL; Since : LREAL; Speed : LREAL; Ramp : LREAL; END_VAR""",
         _move,
     )
     return plc
@@ -107,7 +140,9 @@ class PlcProgram:
             for name in plcif.OBJ_STATE.names:
                 if name == "stPose":
                     record[name].update(zip(record[name], memory[name].tolist(), strict=True))
-                elif name != "sName":
+                elif name == "sName":
+                    record[name] = memory[name].item().decode("cp1252")
+                else:
                     record[name] = memory[name].item()
         for name in self.inputs:
             self.main[name.removeprefix("MAIN.")] = self.plc[name]
@@ -122,7 +157,7 @@ class PlcProgram:
         if "aRobot" in self.main:
             axes = [*self.main["aRobot"], *(self.main[n] for n in ["stShuttle"] if n in self.main)]
             for axis, value in zip(self.nc.axes, axes, strict=True):
-                axis.actual = value["NcToPlc"]["SetPos"]
+                axis.actual = value["NcToPlc"]["ActPos"]
 
 
 def main_program(folder, code):
@@ -343,12 +378,15 @@ def test_demo_program_starts_again(project):
         return ("attach", "Platinenhalter 1", "Gehäuse 1") in c.events
 
     run.run(15, on_carrier)
+    main["stShuttle"]["NcToPlc"]["ErrorCode"] = 0x4550  # the reset in the browser clears this, too
+    run.run(5, lambda c: main["sInfo"] == "The linear axis reports an error")
     run.live = False
     run.run(0.3)
     assert not run.program.plc.obj["bAttach"].any()
     run.live, run.events = True, []
     run.run(15, on_carrier)
     assert run.events[0][0] == "reset"
+    assert (main["sInfo"], main["nShuttle"]) == ("Running", 10)
 
     count = int(ctrl.nLifeCount[0])
     for _ in range(60):  # nobody writes the life count
@@ -398,3 +436,86 @@ def test_transfer_program(tmp_path, every):
     run.events = []
     run.run(5, lambda c: ("attach", "Netzteil 1", transfer.RIGHT) in c.events)
     assert [e for e in run.events if e[0] in PROBLEMS] == []
+
+
+@pytest.fixture
+def transferring(tmp_path):
+    """The program at work, the second part has just been set down."""
+    project = transfer.create(Workspace(tmp_path))
+    scene = project.load()
+    run = Cell(project, scene, PlcProgram(scene))
+    run.run(12, lambda c: ("attach", "Netzteil 2", transfer.RIGHT) in c.events)
+    run.run(0.05)
+    return run, run.program.main["stHmi"]
+
+
+def test_state_for_the_hmi(transferring):
+    run, hmi = transferring
+    assert (hmi["bOk"], hmi["bError"], hmi["sInfo"]) == (True, False, "Running")
+    assert (hmi["nStep"], hmi["nIndex"], hmi["bGripper"]) == (24, 2, False)
+    assert hmi["aName"][1:] == list(transfer.PARTS)
+    assert hmi["aPlaced"][1:] == [True, True, False, False, False, False]
+    assert hmi["aAxes"][1:] == [a.actual for a in run.program.nc.axes]
+    assert any(hmi["aAxes"])
+
+
+def test_speed_from_the_hmi(transferring):
+    run, hmi = transferring
+
+    def time_for(part):
+        start = run.cycles
+        run.run(20, lambda c: ("attach", part, transfer.RIGHT) in c.events)
+        return run.cycles - start
+
+    full = time_for("Relais 1")
+    hmi["fSpeed"] = 0.0
+    run.run(0.05)
+    still = list(hmi["aAxes"])
+    run.run(2)
+    assert hmi["aAxes"] == still
+    hmi["fSpeed"] = 50.0
+    assert 1.5 * full < time_for("Relais 2") < 2 * full
+    assert [e for e in run.events if e[0] in PROBLEMS] == []
+
+
+@pytest.mark.parametrize("error", [False, True])
+def test_restart_from_the_hmi(transferring, error):
+    """With a part in the gripper, also after an error of an axis. bRepeat = FALSE: the end is the end."""
+    run, hmi = transferring
+    if error:
+        run.run(5, lambda c: hmi["nStep"] == 21)  # on the way to the right
+        run.program.main["aRobot"][2]["NcToPlc"]["ErrorCode"] = 0x4550
+        run.run(2, lambda c: hmi["bError"])
+        run.run(0.01)  # the text comes one cycle later
+        assert (hmi["bError"], hmi["nStep"]) == (True, 21)
+        assert hmi["sInfo"] in ("A robot axis reports an error", "A robot axis cannot be switched on")
+    else:
+        run.run(5, lambda c: hmi["nStep"] == 15)  # still between the parts: first the robot moves up
+    hmi["bRestart"], hmi["bRepeat"], run.events = True, False, []
+    run.run(0.05 if error else 1, lambda c: not hmi["bRestart"])
+    run.run(35, lambda c: hmi["nStep"] == 40)
+    assert [e[0] for e in run.events[:4]] == ["release"] * 3 + ["reset"]
+    assert [e[1] for e in run.events if e[0] == "attach" and e[2] == transfer.RIGHT] == list(transfer.PARTS)
+    assert [e for e in run.events if e[0] in PROBLEMS] == []
+    run.run(6)
+    assert (hmi["nStep"], hmi["bError"], all(hmi["aPlaced"][1:])) == (40, False, True)
+
+
+def test_axis_that_cannot_be_switched_on(transferring):
+    """Its error comes back at once, also after it was cleared."""
+    run, hmi = transferring
+    axis = run.program.main["aRobot"][4]["NcToPlc"]
+    run.run(20, lambda c: hmi["nStep"] == 40)  # no motion that could report it
+
+    def broken(c):
+        axis["ErrorCode"] = 0x4550
+        return hmi["bError"] and not hmi["bRestart"]
+
+    run.run(3, broken)
+    hmi["bRestart"] = True
+    run.run(3, broken)
+    run.run(0.01)  # the text comes one cycle later
+    assert hmi["sInfo"] == "A robot axis cannot be switched on"
+    hmi["bRestart"], run.events = True, []
+    run.run(20, lambda c: ("attach", "Netzteil 1", transfer.RIGHT) in c.events)
+    assert (hmi["bError"], hmi["sInfo"]) == (False, "Running")

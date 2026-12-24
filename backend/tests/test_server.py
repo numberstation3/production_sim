@@ -453,7 +453,14 @@ def test_enum_for_the_plc(client):
     template(client, "box")
     template(client, "table")
     text = client.get("/api/plc/E_SimObj.TcDUT").text
-    assert "World := 0,\r\n\tQuader := 1,\r\n\tArbeitstisch := 2\r\n) UINT;" in text
+    assert text[text.index("(") : text.index("END_TYPE")].split("\r\n") == [
+        "(",
+        "\tWorld := 0,        // no object: attach a part to it to let it go",
+        "\tQuader := 1,       // object in the world",
+        "\tArbeitstisch := 2  // object in the world",
+        ") UINT;",
+        "",
+    ]
 
 
 def test_settings_in_live_mode(client):

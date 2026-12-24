@@ -43,6 +43,7 @@ production_sim/
 │   ├─ Robot/          FB_DemoRobot: fährt den Roboter in beiden Beispielen
 │   ├─ LinksRechts/    Programm zum Beispiel „Links nach rechts“
 │   └─ Demo/           Programm zur Demo-Zelle
+├─ Production_Sim-Demo/  TwinCAT-Projekt zu „Links nach rechts“, mit HMI-Seite
 ├─ backend/
 │   ├─ prodsim/        Simulation, ADS, Webserver
 │   │   ├─ camera/     virtuelle Kameras

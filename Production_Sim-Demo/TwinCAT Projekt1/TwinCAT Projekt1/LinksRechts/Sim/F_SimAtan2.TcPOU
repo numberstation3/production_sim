@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="F_SimAtan2" Id="{bfc94e9d-6970-59af-a8fe-560de6d21bdd}" SpecialFunc="None">
+    <Declaration><![CDATA[// Angle of the point (x, y) in rad, result in (-pi, pi]
+FUNCTION F_SimAtan2 : LREAL
+VAR_INPUT
+    fY        : LREAL;                            // y (sine part)
+    fX        : LREAL;                            // x (cosine part)
+END_VAR
+VAR CONSTANT
+    HALF_TURN : LREAL := 3.14159265358979323846;  // pi
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF fX > 0.0 THEN
+    F_SimAtan2 := ATAN(fY / fX);
+ELSIF fX < 0.0 AND fY >= 0.0 THEN
+    F_SimAtan2 := ATAN(fY / fX) + HALF_TURN;
+ELSIF fX < 0.0 THEN
+    F_SimAtan2 := ATAN(fY / fX) - HALF_TURN;
+ELSIF fY > 0.0 THEN
+    F_SimAtan2 := HALF_TURN / 2.0;
+ELSIF fY < 0.0 THEN
+    F_SimAtan2 := -HALF_TURN / 2.0;
+ELSE
+    F_SimAtan2 := 0.0;
+END_IF
+IF F_SimAtan2 <= -HALF_TURN THEN      // rounded down to -pi: same angle as +pi
+    F_SimAtan2 := HALF_TURN;
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

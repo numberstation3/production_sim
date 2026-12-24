@@ -31,6 +31,7 @@
 | [`docs/10_beispiel_links_rechts.md`](docs/10_beispiel_links_rechts.md) | **Beispielprojekt:** ein Roboter setzt sechs Teile um, zwei Kameras sehen zu. Mit SPS-Programm, geeignet als erster Versuch mit TwinCAT |
 | [`examples/`](examples/) | Beispiele für die Bildverarbeitung in Python mit OpenCV |
 | [`plc/`](plc/) | SPS-Programme: `Sim/` für jedes Projekt, `LinksRechts/` und `Demo/` für die beiden Beispiele, `Robot/` für beide |
+| `Production_Sim-Demo/` | **TwinCAT-Projekt** zu „Links nach rechts“: SPS, sechs NC-Achsen und eine HMI-Seite, siehe [`docs/10_beispiel_links_rechts.md`](docs/10_beispiel_links_rechts.md) §3 |
 | [`backend/`](backend/) | Simulation, ADS und Webserver (Python) |
 | [`frontend/`](frontend/) | Oberfläche im Browser (TypeScript, React, three.js) |
 | `projects/` | Deine Zellen, jede Änderung ist sofort gespeichert. Entsteht beim ersten Start, **nicht** im Repository. Zum Sichern oder Weitergeben gibt es eine Datei je Zelle: [`docs/02_bedienung.md`](docs/02_bedienung.md) §3 |
@@ -58,10 +59,11 @@ cd frontend && npm test
 
 | Teil | Stand |
 |---|---|
-| Simulator und Oberfläche | Fertig, in Firefox und Chromium durchgespielt. Tests grün: 445 im Backend, 55 in der Oberfläche |
+| Simulator und Oberfläche | Fertig, in Firefox und Chromium durchgespielt. Tests grün: 453 im Backend, 55 in der Oberfläche |
 | Kameras | Mit OpenCV, GStreamer und VLC ausprobiert, die Abbildung mit einer Kalibrierung in OpenCV gegengeprüft. **HALCON und TwinCAT Vision noch nicht getestet** |
 | Kinematiken | Alle 24 Typen nach dem Beckhoff-Handbuch gebaut und mit getrennt aufgestellten Gleichungen geprüft. **Mit der echten Transformation noch nicht verglichen**, wo das Handbuch etwas offen lässt, steht eine Annahme in [`docs/07_kinematiken.md`](docs/07_kinematiken.md) §4 |
 | ADS | Gegen eine nachgebildete Steuerung getestet, die auf Protokollebene antwortet. **Mit echtem TwinCAT noch nicht getestet** |
 | SPS-Bausteine und Beispielprogramme | Mit einem eigenen kleinen ST-Interpreter gegen die Simulation getestet. **In TwinCAT noch nicht übersetzt** |
+| TwinCAT-Projekt und HMI-Seite | Aufbau mit echten Projektdateien und mit den Beschreibungen der HMI-Pakete verglichen. **In XAE noch nicht geöffnet** |
 
 > ⚠ Der Simulator ist ein Werkzeug zum Entwickeln. Seine Kollisionsprüfung ersetzt keine Sicherheitsfunktion und keine Prüfung an der echten Anlage.

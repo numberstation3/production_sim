@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="F_SimFrameInv" Id="{1b5ba4a0-2adc-5af1-8d53-733a177a5db9}" SpecialFunc="None">
+    <Declaration><![CDATA[// Inverse frame: transposed rotation matrix, position turned back and negated
+FUNCTION F_SimFrameInv : ST_SimFrame
+VAR_INPUT
+    stA : ST_SimFrame;  // frame to invert
+END_VAR
+VAR
+    i   : INT;          // row
+    j   : INT;          // column
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[FOR i := 1 TO 3 DO
+    FOR j := 1 TO 3 DO
+        F_SimFrameInv.aRot[i, j] := stA.aRot[j, i];
+    END_FOR
+    F_SimFrameInv.aPos[i] := -(stA.aRot[1, i] * stA.aPos[1]
+                             + stA.aRot[2, i] * stA.aPos[2]
+                             + stA.aRot[3, i] * stA.aPos[3]);
+END_FOR]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

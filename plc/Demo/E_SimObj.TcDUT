@@ -8,30 +8,30 @@
 {attribute 'strict'}
 TYPE E_SimObj :
 (
-	World := 0,
-	Arbeitstisch := 1,
-	Roboter := 2,
-	MCS := 3,
-	A1 := 4,
-	A2 := 5,
-	A3 := 6,
-	A4 := 7,
-	A5 := 8,
-	A6 := 9,
-	Greifer := 10,
-	Finger_links := 11,
-	Finger_rechts := 12,
-	TCP := 13,
-	Linearachse := 14,
-	Schlitten := 15,
-	Werkstuecktraeger := 16,
-	Tray_Gehaeuse := 17,
-	Tray_Deckel := 24,
-	Tray_Platinenhalter := 31,
-	Tray_Platine := 40,
-	Ausgang := 49,
-	Lichtschranke := 50,
-	Teilesenke := 51
+	World := 0,                // no object: attach a part to it to let it go
+	Arbeitstisch := 1,         // object in the world
+	Roboter := 2,              // robot on "Arbeitstisch"
+	MCS := 3,                  // coordinate system on "Roboter"
+	A1 := 4,                   // rotary axis, follows the NC axis "Roboter A1"
+	A2 := 5,                   // rotary axis, follows the NC axis "Roboter A2"
+	A3 := 6,                   // rotary axis, follows the NC axis "Roboter A3"
+	A4 := 7,                   // rotary axis, follows the NC axis "Roboter A4"
+	A5 := 8,                   // rotary axis, follows the NC axis "Roboter A5"
+	A6 := 9,                   // rotary axis, follows the NC axis "Roboter A6"
+	Greifer := 10,             // gripper on "A6"
+	Finger_links := 11,        // linear axis, follows MAIN.fGripper
+	Finger_rechts := 12,       // linear axis, follows MAIN.fGripper
+	TCP := 13,                 // coordinate system on "Greifer"
+	Linearachse := 14,         // object on "Arbeitstisch"
+	Schlitten := 15,           // linear axis, follows the NC axis "Linearachse"
+	Werkstuecktraeger := 16,   // "Werkstückträger", object on "Schlitten"
+	Tray_Gehaeuse := 17,       // "Tray Gehäuse", magazine with "Gehäuse"
+	Tray_Deckel := 24,         // magazine with "Deckel"
+	Tray_Platinenhalter := 31, // magazine with "Platinenhalter"
+	Tray_Platine := 40,        // magazine with "Platine"
+	Ausgang := 49,             // object on "Arbeitstisch"
+	Lichtschranke := 50,       // light barrier on "Arbeitstisch"
+	Teilesenke := 51           // sink on "Arbeitstisch"
 ) UINT;
 END_TYPE
 ]]></Declaration>

@@ -16,6 +16,7 @@ VAR
     // ---- blocks ----
     fbLink        : FB_SimLink;                  // connection to the simulator
     fbRobot       : FB_DemoRobot;                // motions of the robot
+    fbReset       : MC_Reset;                    // clears an error of the linear axis
     fbPower       : MC_Power;                    // switches the linear axis on
     fbMove        : MC_MoveAbsolute;             // moves the linear axis
     // ---- sequence of the robot ----
@@ -42,10 +43,14 @@ VAR CONSTANT
     OPENING       : LREAL := 72.0;               // open gripper in mm
     APPROACH      : LREAL := 70.0;               // height above the goal before and after gripping in mm
     STROKE        : LREAL := 600.0;              // position of the linear axis at the output in mm
-    PARTS         : ARRAY[1..4] OF ST_DemoPart := [
+    PARTS         : ARRAY[1..4] OF ST_DemoPart := [  // parts of the device in the order of mounting
+        // 1: housing, on the workpiece carrier
         (nTray := E_SimObj.Tray_Gehaeuse, nOn := 0, fZ := 0.0, fGrip := 10.0, fWidth := 64.0),
+        // 2: board holder, in the housing
         (nTray := E_SimObj.Tray_Platinenhalter, nOn := 1, fZ := 2.0, fGrip := 16.0, fWidth := 44.0),
+        // 3: board, on the board holder
         (nTray := E_SimObj.Tray_Platine, nOn := 2, fZ := 16.0, fGrip := 5.0, fWidth := 46.0),
+        // 4: cover, on the housing
         (nTray := E_SimObj.Tray_Deckel, nOn := 1, fZ := 10.0, fGrip := 10.0, fWidth := 64.0)];
 END_VAR]]></Declaration>
     <Implementation>
@@ -65,6 +70,7 @@ END_IF
 
 // ---- axes, after the sequences: a new motion starts in the same cycle ----
 fbRobot(aAxes := aRobot, bEnable := TRUE);
+fbReset(Axis := stShuttle, Execute := NOT fbLink.bOk AND stShuttle.NcToPlc.ErrorCode <> 0);
 fbPower(Axis := stShuttle, Enable := TRUE, Enable_Positive := TRUE, Enable_Negative := TRUE, Override := 100.0);
 fbMove(Axis := stShuttle,
        Execute := fbLink.bOk AND fbPower.Status AND (nShuttle = 0 OR nShuttle = 20),
@@ -185,7 +191,11 @@ END_CASE]]></ST>
     </Action>
     <Action Name="ShuttleSequence" Id="{fc047bc2-00ba-5a95-92f2-05a423b5daee}">
       <Implementation>
-        <ST><![CDATA[CASE nShuttle OF
+        <ST><![CDATA[IF fbPower.Error OR fbMove.Error THEN
+    sInfo := 'The linear axis reports an error';
+END_IF
+
+CASE nShuttle OF
 0:  // to the robot
     IF fbMove.Done THEN
         bFree := TRUE;
