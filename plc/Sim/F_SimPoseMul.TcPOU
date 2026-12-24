@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="F_SimPoseMul" Id="{ac35336e-daca-5a5f-8401-a5ad6108205c}" SpecialFunc="None">
+    <Declaration><![CDATA[// Pose composition A * B: B is given relative to A, the result relative to the system
+// of A. Example: pose of a part * gripping point on the part = goal of the gripper.
+FUNCTION F_SimPoseMul : ST_SimPose
+VAR_INPUT
+    stA : ST_SimPose;  // first pose
+    stB : ST_SimPose;  // second pose, relative to stA
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[F_SimPoseMul := F_SimFrameToPose(F_SimFrameMul(F_SimPoseToFrame(stA), F_SimPoseToFrame(stB)));]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

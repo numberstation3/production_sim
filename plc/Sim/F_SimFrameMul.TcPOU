@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="F_SimFrameMul" Id="{5def5b6e-a8fd-5581-be25-4cedc4b4e8c2}" SpecialFunc="None">
+    <Declaration><![CDATA[// Frame composition A * B (B is given relative to A)
+FUNCTION F_SimFrameMul : ST_SimFrame
+VAR_INPUT
+    stA : ST_SimFrame;  // first frame
+    stB : ST_SimFrame;  // second frame, relative to stA
+END_VAR
+VAR
+    i   : INT;          // row
+    j   : INT;          // column
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[FOR i := 1 TO 3 DO
+    FOR j := 1 TO 3 DO
+        F_SimFrameMul.aRot[i, j] := stA.aRot[i, 1] * stB.aRot[1, j]
+                                  + stA.aRot[i, 2] * stB.aRot[2, j]
+                                  + stA.aRot[i, 3] * stB.aRot[3, j];
+    END_FOR
+    F_SimFrameMul.aPos[i] := stA.aPos[i] + stA.aRot[i, 1] * stB.aPos[1]
+                                         + stA.aRot[i, 2] * stB.aPos[2]
+                                         + stA.aRot[i, 3] * stB.aPos[3];
+END_FOR]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

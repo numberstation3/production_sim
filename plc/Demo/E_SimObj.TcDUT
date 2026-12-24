@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <DUT Name="E_SimObj" Id="{7d3d0144-f193-5174-afd2-54d7fb1801a2}">
+    <Declaration><![CDATA[// Numbers of the objects in the simulator project "Demo-Zelle".
+// This file is generated, do not edit it.
+// Parts of magazines are not listed, the magazine gives their number in nObject.
+{attribute 'qualified_only'}
+{attribute 'strict'}
+TYPE E_SimObj :
+(
+	World := 0,
+	Arbeitstisch := 1,
+	Roboter := 2,
+	MCS := 3,
+	A1 := 4,
+	A2 := 5,
+	A3 := 6,
+	A4 := 7,
+	A5 := 8,
+	A6 := 9,
+	Greifer := 10,
+	Finger_links := 11,
+	Finger_rechts := 12,
+	TCP := 13,
+	Linearachse := 14,
+	Schlitten := 15,
+	Werkstuecktraeger := 16,
+	Tray_Gehaeuse := 17,
+	Tray_Deckel := 24,
+	Tray_Platinenhalter := 31,
+	Tray_Platine := 40,
+	Ausgang := 49,
+	Lichtschranke := 50,
+	Teilesenke := 51
+) UINT;
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

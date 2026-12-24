@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="F_SimFrameToPose" Id="{a4e5a7a5-3b61-580b-a744-9ec9053083bd}" SpecialFunc="None">
+    <Declaration><![CDATA[// Frame -> pose (inverse of F_SimPoseToFrame), v in [-90, 90], u and w in (-180, 180]
+FUNCTION F_SimFrameToPose : ST_SimPose
+VAR_INPUT
+    stFrame    : ST_SimFrame;                // frame to convert
+END_VAR
+VAR
+    fCosV      : LREAL;                      // cosine of v
+END_VAR
+VAR CONSTANT
+    RAD_TO_DEG : LREAL := 57.29577951308232; // factor rad -> deg
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[F_SimFrameToPose.fX := stFrame.aPos[1];
+F_SimFrameToPose.fY := stFrame.aPos[2];
+F_SimFrameToPose.fZ := stFrame.aPos[3];
+
+fCosV := SQRT(stFrame.aRot[1, 1] * stFrame.aRot[1, 1] + stFrame.aRot[2, 1] * stFrame.aRot[2, 1]);
+F_SimFrameToPose.fV := F_SimAtan2(-stFrame.aRot[3, 1], fCosV) * RAD_TO_DEG;
+IF fCosV > 1.0E-9 THEN
+    F_SimFrameToPose.fU := F_SimAtan2(stFrame.aRot[2, 1], stFrame.aRot[1, 1]) * RAD_TO_DEG;
+    F_SimFrameToPose.fW := F_SimAtan2(stFrame.aRot[3, 2], stFrame.aRot[3, 3]) * RAD_TO_DEG;
+ELSE
+    // v = +-90 deg: u and w turn about the same axis, so u = 0
+    F_SimFrameToPose.fU := 0.0;
+    F_SimFrameToPose.fW := F_SimAtan2(-stFrame.aRot[2, 3], stFrame.aRot[2, 2]) * RAD_TO_DEG;
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

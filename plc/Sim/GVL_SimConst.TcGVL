@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <GVL Name="GVL_SimConst" Id="{3ad0791c-9cec-5954-bbfb-610beecf2df9}">
+    <Declaration><![CDATA[// Constants of the interface to the production simulator
+{attribute 'qualified_only'}
+VAR_GLOBAL CONSTANT
+    MAX_OBJ : UINT := 500;  // highest object number, can be changed
+    VERSION : UINT := 1;    // version of the interface
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

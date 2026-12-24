@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="F_SimAttach" Id="{2a53a0d3-e55d-504f-9450-5df88993f4d3}" SpecialFunc="None">
+    <Declaration><![CDATA[// Attach an object to another one, also to a different one than before. Call it until
+// the result is TRUE. The object keeps the place it has at this moment.
+FUNCTION F_SimAttach : BOOL
+VAR_INPUT
+    nObj : UINT;  // object to attach
+    nTo  : UINT;  // object it hangs on from now on
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF nObj >= 1 AND nObj <= GVL_SimConst.MAX_OBJ THEN
+    GVL_Sim.aObj[nObj].AttachedTo := nTo;
+    GVL_Sim.aObj[nObj].bAttach := TRUE;
+    F_SimAttach := GVL_Sim.aObj[nObj].bAttached AND GVL_Sim.aObj[nObj].nParent = nTo;
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

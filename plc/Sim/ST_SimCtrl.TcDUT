@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <DUT Name="ST_SimCtrl" Id="{d5e03812-fc4a-5ad2-8f23-0aa3bb8cd44b}">
+    <Declaration><![CDATA[// The simulator as a whole. The layout is fixed, see docs/04_sps.md.
+TYPE ST_SimCtrl :
+STRUCT
+    // ---- state, written by the simulator ----
+    bLive      : BOOL;   // live mode: the simulator follows the NC and the commands
+    bCollision : BOOL;   // at least one collision at the moment
+    nVersion   : UINT;   // version of this interface
+    nLifeCount : UDINT;  // counts the cycles of the simulator
+    // ---- commands, written by the PLC ----
+    bReset     : BOOL;   // rising edge: all objects go back to the layout
+    bCycle     : BOOL;   // rising edge: a production cycle begins (for the cycle time)
+    nReserved1 : UINT;   // keeps the layout free of gaps
+    nReserved2 : UDINT;  // keeps the layout free of gaps
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

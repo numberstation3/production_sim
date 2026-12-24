@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="FB_SimLink" Id="{b1f0f817-cf8a-5232-ba08-20c08469d135}" SpecialFunc="None">
+    <Declaration><![CDATA[// Connection to the simulator. Call it once per cycle before the sequence.
+// bOk comes when the simulation has gone back to its layout, so the sequence always
+// begins with the same state. When bOk drops (editing, reset in the browser, no
+// connection) all commands are cleared: start the sequence again from its first step.
+FUNCTION_BLOCK FB_SimLink
+VAR_OUTPUT
+    bOk        : BOOL;        // live mode, the states in GVL_Sim are up to date
+    sInfo      : STRING(63);  // state as text
+END_VAR
+VAR
+    nStep      : INT;         // 0 = waiting, 1 = going back to the layout, 2 = running
+    nLast      : UDINT;       // life count of the last cycle
+    nStamp     : UDINT;       // life count at the start of the reset
+    tonStill   : TON;         // the life count stands still
+    i          : UINT;        // object
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[tonStill(IN := GVL_Sim.stCtrl.nLifeCount = nLast, PT := T#500MS);
+nLast := GVL_Sim.stCtrl.nLifeCount;
+
+IF tonStill.Q OR GVL_Sim.stCtrl.nVersion = 0 THEN
+    sInfo := 'No connection to the simulator';
+    nStep := 0;
+ELSIF GVL_Sim.stCtrl.nVersion <> GVL_SimConst.VERSION THEN
+    sInfo := 'The blocks in plc/Sim do not fit to the simulator';
+    nStep := 0;
+ELSIF NOT GVL_Sim.stCtrl.bLive THEN
+    sInfo := 'The simulator is not in live mode';
+    nStep := 0;
+ELSIF nStep = 0 THEN
+    sInfo := 'The simulation goes back to its layout';
+    GVL_Sim.stCtrl.bReset := TRUE;
+    nStamp := GVL_Sim.stCtrl.nLifeCount;
+    nStep := 1;
+ELSIF nStep = 1 AND GVL_Sim.stCtrl.nLifeCount - nStamp >= 2 THEN
+    sInfo := 'Running';
+    GVL_Sim.stCtrl.bReset := FALSE;
+    nStep := 2;
+END_IF
+
+// ---- no command may be left over from the last run ----
+IF nStep = 0 THEN
+    GVL_Sim.stCtrl.bReset := FALSE;
+    GVL_Sim.stCtrl.bCycle := FALSE;
+    FOR i := 1 TO GVL_SimConst.MAX_OBJ DO
+        GVL_Sim.aObj[i].bAttach := FALSE;
+        GVL_Sim.aObj[i].bRemove := FALSE;
+        GVL_Sim.aObj[i].bRefill := FALSE;
+        GVL_Sim.aObj[i].AttachedTo := 0;
+    END_FOR
+END_IF
+bOk := nStep = 2;]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

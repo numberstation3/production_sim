@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <DUT Name="ST_SimFrame" Id="{5286939b-1c17-5c5e-b664-336f4f5f7393}">
+    <Declaration><![CDATA[// Frame as rotation matrix and position (only inside the pose functions)
+TYPE ST_SimFrame :
+STRUCT
+    aRot : ARRAY[1..3, 1..3] OF LREAL  // rotation matrix
+           := [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+    aPos : ARRAY[1..3] OF LREAL;       // position x, y, z in mm
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

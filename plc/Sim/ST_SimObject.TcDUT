@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <DUT Name="ST_SimObject" Id="{e94a565f-abbe-5157-97d7-de7cc3b261bd}">
+    <Declaration><![CDATA[// One object in the simulator, its number is the index in GVL_Sim.aObj.
+// The layout is fixed, see docs/04_sps.md.
+TYPE ST_SimObject :
+STRUCT
+    // ---- state, written by the simulator ----
+    bExists    : BOOL;        // is in the scene (parts of magazines come and go)
+    bAttached  : BOOL;        // attached by bAttach, it moves with the object nParent
+    bDetect    : BOOL;        // sensor: detects the part nObject
+    bCollision : BOOL;        // touches something at the moment
+    bMountOk   : BOOL;        // part: sits in its nominal place in the product
+    bInPos     : BOOL;        // axis with a speed of its own, e.g. a gripper: has arrived
+    nError     : UINT;        // 1 = AttachedTo does not exist, 2 = AttachedTo hangs on this object itself,
+                              // 3 = the parts of this kinematic cannot follow its axes
+    nObject    : UINT;        // sensor: detected part, magazine: next part, 0 = none
+    nCount     : UINT;        // number of attached parts, magazine: parts left
+    nParent    : UINT;        // object it moves with at the moment, 0 = world
+    nReserved1 : UINT;        // keeps the layout free of gaps
+    fMountDev  : LREAL;       // part: distance from its nominal place in mm
+    stPose     : ST_SimPose;  // present pose, relative to the object selected in the simulator
+    sName      : STRING(31);  // name in the simulator
+    // ---- commands, written by the PLC ----
+    bAttach    : BOOL;        // TRUE = attach it to AttachedTo, FALSE = let it go
+    bRemove    : BOOL;        // rising edge: out of the scene, with everything attached to it
+    bRefill    : BOOL;        // magazine, rising edge: fill the free places
+    bReserved  : BOOL;        // keeps the layout free of gaps
+    AttachedTo : UINT;        // number of the object it shall hang on
+    nReserved2 : UINT;        // keeps the layout free of gaps
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

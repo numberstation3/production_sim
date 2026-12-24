@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <DUT Name="ST_SimPose" Id="{85a6b286-b25e-5edd-8927-349181b0c586}">
+    <Declaration><![CDATA[// Position and orientation. The orientation is Rz(fU) * Ry(fV) * Rx(fW), as in the
+// transformations of TwinCAT (DIN 9300).
+TYPE ST_SimPose :
+STRUCT
+    fX : LREAL;  // position in mm
+    fY : LREAL;  // position in mm
+    fZ : LREAL;  // position in mm
+    fU : LREAL;  // rotation about Z in deg
+    fV : LREAL;  // rotation about Y in deg
+    fW : LREAL;  // rotation about X in deg
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

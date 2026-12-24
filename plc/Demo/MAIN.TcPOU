@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="MAIN" Id="{0b507f83-aa37-520a-b9e2-82005102aca5}" SpecialFunc="None">
+    <Declaration><![CDATA[// Program for the demo cell of the simulator: the robot assembles a device from four
+// trays on the workpiece carrier, the linear axis takes it to the output.
+// Link aRobot[1]..aRobot[6] with the NC axes "Roboter A1".."Roboter A6" (deg) and
+// stShuttle with the NC axis "Linearachse" (mm), see docs/04_sps.md.
+PROGRAM MAIN
+VAR
+    // ---- NC axes ----
+    aRobot        : ARRAY[1..6] OF AXIS_REF;     // robot
+    stShuttle     : AXIS_REF;                    // linear axis with the workpiece carrier
+    // ---- linked in the simulator ----
+    fGripper      : LREAL := OPENING;            // opening of the gripper in mm
+    bLightBarrier : BOOL;                        // light barrier in front of the output
+    // ---- blocks ----
+    fbLink        : FB_SimLink;                  // connection to the simulator
+    fbRobot       : FB_DemoRobot;                // motions of the robot
+    fbPower       : MC_Power;                    // switches the linear axis on
+    fbMove        : MC_MoveAbsolute;             // moves the linear axis
+    // ---- sequence of the robot ----
+    nStep         : INT;                         // step, 90 = stopped by a fault
+    nKind         : INT;                         // which part of the device, index in PARTS
+    stPart        : ST_DemoPart;                 // how this part is handled
+    nPart         : UINT;                        // number of the part in the simulator
+    nOn           : UINT;                        // number of the object it is mounted on
+    aDevice       : ARRAY[0..4] OF UINT;         // carrier and the parts of the device, by number
+    stGoal        : ST_SimPose;                  // goal of the gripper in the MCS of the robot
+    stOffset      : ST_SimPose;                  // goal seen from the origin of the part
+    nStamp        : UDINT;                       // life count when the gripper got its command
+    // ---- sequence of the linear axis ----
+    nShuttle      : INT;                         // step
+    bFree         : BOOL;                        // the carrier is empty and at the robot
+    bComplete     : BOOL;                        // the device is complete
+    // ---- result ----
+    nDevices      : UDINT;                       // devices since the start of the program
+    nPassed       : UDINT;                       // devices that have passed the light barrier
+    rtPassed      : R_TRIG;                      // edge of the light barrier
+    sInfo         : STRING(63);                  // state as text
+    i             : INT;                         // part
+END_VAR
+VAR CONSTANT
+    OPENING       : LREAL := 72.0;               // open gripper in mm
+    APPROACH      : LREAL := 70.0;               // height above the goal before and after gripping in mm
+    STROKE        : LREAL := 600.0;              // position of the linear axis at the output in mm
+    PARTS         : ARRAY[1..4] OF ST_DemoPart := [
+        (nTray := E_SimObj.Tray_Gehaeuse, nOn := 0, fZ := 0.0, fGrip := 10.0, fWidth := 64.0),
+        (nTray := E_SimObj.Tray_Platinenhalter, nOn := 1, fZ := 2.0, fGrip := 16.0, fWidth := 44.0),
+        (nTray := E_SimObj.Tray_Platine, nOn := 2, fZ := 16.0, fGrip := 5.0, fWidth := 46.0),
+        (nTray := E_SimObj.Tray_Deckel, nOn := 1, fZ := 10.0, fGrip := 10.0, fWidth := 64.0)];
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[fbLink();
+sInfo := fbLink.sInfo;
+IF fbLink.bOk THEN
+    RobotSequence();
+    ShuttleSequence();
+ELSE
+    // the simulation begins again with its layout, so do the sequences
+    nStep := 0;
+    nShuttle := 0;
+    bFree := FALSE;
+    bComplete := FALSE;
+    fbRobot.Reset();
+END_IF
+
+// ---- axes, after the sequences: a new motion starts in the same cycle ----
+fbRobot(aAxes := aRobot, bEnable := TRUE);
+fbPower(Axis := stShuttle, Enable := TRUE, Enable_Positive := TRUE, Enable_Negative := TRUE, Override := 100.0);
+fbMove(Axis := stShuttle,
+       Execute := fbLink.bOk AND fbPower.Status AND (nShuttle = 0 OR nShuttle = 20),
+       Position := SEL(nShuttle = 20, 0.0, STROKE),
+       Velocity := 900.0,
+       Acceleration := 4000.0,
+       Deceleration := 4000.0,
+       Jerk := 40000.0);
+
+rtPassed(CLK := bLightBarrier);
+IF rtPassed.Q THEN
+    nPassed := nPassed + 1;
+END_IF]]></ST>
+    </Implementation>
+    <Action Name="RobotSequence" Id="{96dc3fd0-763a-57f6-b4ed-6324cb24f66e}">
+      <Implementation>
+        <ST><![CDATA[IF fbRobot.bError THEN
+    sInfo := fbRobot.sInfo;
+END_IF
+
+CASE nStep OF
+0:  // gripper open, robot in its home position
+    fGripper := OPENING;
+    aDevice[0] := E_SimObj.Werkstuecktraeger;
+    IF fbRobot.Home() THEN
+        nKind := 1;
+        nStep := 10;
+    END_IF
+
+10: // next part: the tray gives its number, the part itself its pose
+    stPart := PARTS[nKind];
+    nPart := GVL_Sim.aObj[stPart.nTray].nObject;
+    IF nPart > 0 THEN
+        stOffset.fZ := stPart.fGrip;
+        stGoal := F_SimPoseMul(GVL_Sim.aObj[nPart].stPose, stOffset);
+        GVL_Sim.stCtrl.bCycle := nKind = 1;     // the first part begins a new cycle
+        nStep := 11;
+    END_IF
+
+11: // above the part
+    IF fbRobot.Move(stGoal, APPROACH) THEN
+        nStep := 12;
+    END_IF
+
+12: // down
+    IF fbRobot.Move(stGoal, 0.0) THEN
+        fGripper := stPart.fWidth;
+        nStamp := GVL_Sim.stCtrl.nLifeCount;
+        nStep := 13;
+    END_IF
+
+13: // close the gripper; bInPos knows the new value after two counts
+    IF GVL_Sim.stCtrl.nLifeCount - nStamp >= 2 AND GVL_Sim.aObj[E_SimObj.Finger_links].bInPos THEN
+        nStep := 14;
+    END_IF
+
+14: // from now on the part moves with the gripper
+    IF F_SimAttach(nPart, E_SimObj.Greifer) THEN
+        nStep := 15;
+    END_IF
+
+15: // up
+    IF fbRobot.Move(stGoal, APPROACH) THEN
+        nStep := 20;
+    END_IF
+
+20: // the first part has to wait for the empty carrier
+    IF nKind > 1 OR bFree THEN
+        bFree := FALSE;
+        nOn := aDevice[stPart.nOn];
+        stOffset.fZ := stPart.fZ + stPart.fGrip;
+        stGoal := F_SimPoseMul(GVL_Sim.aObj[nOn].stPose, stOffset);
+        nStep := 21;
+    END_IF
+
+21: // above its place
+    IF fbRobot.Move(stGoal, APPROACH) THEN
+        nStep := 22;
+    END_IF
+
+22: // down
+    IF fbRobot.Move(stGoal, 0.0) THEN
+        nStep := 23;
+    END_IF
+
+23: // from now on the part moves with the device
+    IF F_SimAttach(nPart, nOn) THEN
+        aDevice[nKind] := nPart;
+        fGripper := OPENING;
+        nStamp := GVL_Sim.stCtrl.nLifeCount;
+        nStep := 24;
+    END_IF
+
+24: // open the gripper
+    IF GVL_Sim.stCtrl.nLifeCount - nStamp >= 2 AND GVL_Sim.aObj[E_SimObj.Finger_links].bInPos THEN
+        nStep := 25;
+    END_IF
+
+25: // up, then the next part or the next device
+    IF fbRobot.Move(stGoal, APPROACH) THEN
+        IF nKind > 1 AND NOT GVL_Sim.aObj[nPart].bMountOk THEN
+            nStep := 90;
+        ELSIF nKind < 4 THEN
+            nKind := nKind + 1;
+            nStep := 10;
+        ELSE
+            nDevices := nDevices + 1;
+            bComplete := TRUE;
+            nKind := 1;
+            nStep := 10;
+        END_IF
+    END_IF
+
+90: // stopped until the simulation is reset
+    sInfo := 'A part is not in its nominal place';
+END_CASE]]></ST>
+      </Implementation>
+    </Action>
+    <Action Name="ShuttleSequence" Id="{fc047bc2-00ba-5a95-92f2-05a423b5daee}">
+      <Implementation>
+        <ST><![CDATA[CASE nShuttle OF
+0:  // to the robot
+    IF fbMove.Done THEN
+        bFree := TRUE;
+        nShuttle := 10;
+    END_IF
+
+10: // wait for the device
+    IF bComplete THEN
+        bComplete := FALSE;
+        nShuttle := 20;
+    END_IF
+
+20: // to the output
+    IF fbMove.Done THEN
+        nShuttle := 30;
+    END_IF
+
+30: // the sink takes the device out of the scene, then its parts can come back in the trays
+    IF NOT GVL_Sim.aObj[aDevice[1]].bExists THEN
+        FOR i := 1 TO 4 DO
+            F_SimRelease(aDevice[i]);
+        END_FOR
+        nShuttle := 0;
+    END_IF
+END_CASE]]></ST>
+      </Implementation>
+    </Action>
+  </POU>
+</TcPlcObject>

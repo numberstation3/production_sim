@@ -1,0 +1,12 @@
+# Projekte des Simulators: eigene Zellen, CAD-Dateien, Aufzeichnungen
+/projects/
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Oberfläche
+node_modules/
+/frontend/dist/

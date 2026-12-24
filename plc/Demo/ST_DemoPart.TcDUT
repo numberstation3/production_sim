@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <DUT Name="ST_DemoPart" Id="{9b1ef07a-9dbb-59f4-b67e-c1f704fbba83}">
+    <Declaration><![CDATA[// How one part of the device is gripped and mounted
+TYPE ST_DemoPart :
+STRUCT
+    nTray  : UINT;   // tray with these parts
+    nOn    : INT;    // part of the device it is mounted on, 0 = workpiece carrier
+    fZ     : LREAL;  // height of its nominal place above the origin of that part in mm
+    fGrip  : LREAL;  // height of the gripper centre above the origin of the part in mm
+    fWidth : LREAL;  // opening of the gripper that holds the part in mm
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

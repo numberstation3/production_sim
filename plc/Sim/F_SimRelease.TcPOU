@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <POU Name="F_SimRelease" Id="{7a957d6b-5884-5387-94ee-0048f0096bd8}" SpecialFunc="None">
+    <Declaration><![CDATA[// Let an object go, it stays where it is. The result is TRUE when it is released.
+FUNCTION F_SimRelease : BOOL
+VAR_INPUT
+    nObj : UINT;  // object to release
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF nObj >= 1 AND nObj <= GVL_SimConst.MAX_OBJ THEN
+    GVL_Sim.aObj[nObj].bAttach := FALSE;
+    GVL_Sim.aObj[nObj].AttachedTo := 0;
+    F_SimRelease := NOT GVL_Sim.aObj[nObj].bAttached;
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>
