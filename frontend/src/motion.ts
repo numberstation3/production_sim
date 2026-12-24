@@ -1,4 +1,4 @@
-// Motion data of the backend, see frame() in backend/prodsim/engine.py
+// Motion data of the backend, see backend/prodsim/motion.py
 
 import { type Matrix4, Quaternion, Vector3 } from "three";
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Startet den Simulator. Beim ersten Mal werden Pakete geladen und die Oberfläche gebaut.
 # Alle Angaben gehen an das Programm weiter, zum Beispiel:
-#   ./start.sh --demo        Demo-Zelle ohne TwinCAT
-#   ./start.sh --help        alle Möglichkeiten
+#   ./start.sh --demo            Demo-Zelle ohne TwinCAT
+#   ./start.sh --demo umsetzen   Beispiel „Links nach rechts“ ohne TwinCAT
+#   ./start.sh --help            alle Möglichkeiten
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

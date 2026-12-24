@@ -72,7 +72,7 @@ const EMPTY: Scene = {
     gvl: "GVL_Sim",
     cycle_ms: 10,
   },
-  demo: false,
+  demo: "",
 };
 
 const NO_JOG = { jog: new Map<number, number>(), jogPoses: new Map<number, Pose>(), jogProblem: "" };
@@ -92,6 +92,8 @@ export const useStore = create<Store>(() => ({
     work: 0,
     note: "",
     plc: false,
+    cameras: {},
+    camera_note: "",
     ads: { online: false, steps: [], duration: 0, lost: null, errors: {}, raw: {} },
   },
   templates: [],

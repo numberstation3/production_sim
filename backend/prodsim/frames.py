@@ -98,3 +98,15 @@ def quaternions(m: np.ndarray) -> np.ndarray:
     )
     q = candidates[np.arange(len(m)), k]
     return q / np.linalg.norm(q, axis=1, keepdims=True)
+
+
+def matrices(pos: np.ndarray, quat: np.ndarray) -> np.ndarray:
+    """Positions (n, 3) and quaternions (n, 4) -> matrices (n, 4, 4)."""
+    x, y, z, w = np.asarray(quat, float).T
+    m = np.zeros((len(pos), 4, 4))
+    m[:, 0, :3] = np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], axis=1)
+    m[:, 1, :3] = np.stack([2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], axis=1)
+    m[:, 2, :3] = np.stack([2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], axis=1)
+    m[:, :3, 3] = pos
+    m[:, 3, 3] = 1
+    return m

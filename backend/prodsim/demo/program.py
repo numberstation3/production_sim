@@ -1,44 +1,33 @@
-"""Stand-in for the TwinCAT program of the demo cell.
+"""Stand-in for the TwinCAT program of a demo project: a robot with a gripper.
 
 It moves the axes of a fake NC and carries out a sequence like a PLC program would:
 it only knows what GVL_Sim tells it. The parts are taken where stPose says they are,
-so trays and carrier can be moved in the editor. The robot part is as small as
-possible and just for this demo.
+so everything can be moved in the editor. The robot part is as small as possible and
+just for the demos. Each demo has its own sequence on top, see cell.py and transfer.py.
 """
 
 from __future__ import annotations
 
-import logging
 import math
-import threading
-import time
 from collections.abc import Callable, Generator, Sequence
+from typing import ClassVar
 
 import numpy as np
 
-from .. import demo, frames
+from .. import frames
 from ..editor import world
-from ..fakeplc import Nc, NcAxis, Plc, Runtime
+from ..fakeplc import Nc, NcAxis, Plc
 from ..model import WORLD, Obj, Scene
-from . import cell
-
-log = logging.getLogger(__name__)
 
 CYCLE = 0.01  # seconds
 Task = Generator[None]
 
+AXES = [f"Roboter A{k}" for k in range(1, 7)]  # names of the NC axes
+HOME = (0.0, 0.0, 90.0, 0.0, 90.0, 0.0)  # gripper downwards
 JOINT_SPEED = np.array([260.0, 230.0, 280.0, 420.0, 420.0, 540.0])  # degrees/s
 JOINT_ACC = 5.0 * JOINT_SPEED  # degrees/s²
 LINE_SPEED, LINE_ACC = 420.0, 3000.0  # mm/s, mm/s²
-SHUTTLE_SPEED, SHUTTLE_ACC = 900.0, 4000.0
 APPROACH = 70.0  # mm above the part
-
-GRIP = {  # height of the gripper centre above the origin of a part and width of the part
-    cell.HOUSING: (10.0, 64.0),
-    cell.HOLDER: (16.0, 44.0),
-    cell.BOARD: (5.0, 46.0),
-    cell.LID: (10.0, 64.0),
-}
 DOWN = frames.rotation((1, 0, 0), 180)
 
 
@@ -103,22 +92,41 @@ def smooth(s: float) -> float:
 
 
 class Program:
-    """Everything a TwinCAT project would do, called once per PLC cycle."""
+    """What all demos need. cycle() is called once per PLC cycle."""
+
+    FINGERS = ""  # variable of the PLC program that moves the gripper
+    OPEN: float | bool = False  # its value for the open gripper
+    SYMBOLS: ClassVar[dict[str, str]] = {}  # all variables of the PLC program with their types
 
     def __init__(self, scene: Callable[[], Scene]):
         self.scene = scene
-        self.nc = Nc([NcAxis(k + 1, name, "°") for k, name in enumerate(cell.AXES)])
-        self.nc.axes.append(NcAxis(7, cell.SHUTTLE))
-        self.plc = Plc(500, {cell.GRIPPER: "LREAL", cell.BARRIER: "BOOL", "MAIN.nProducts": "INT"})
-        self.plc[cell.GRIPPER] = cell.OPENING
+        self.q = np.array(HOME)
+        axes = zip(AXES, HOME, strict=True)
+        self.nc = Nc([NcAxis(k, name, "°", q, q) for k, (name, q) in enumerate(axes, 1)])
+        self.plc = Plc(500, self.SYMBOLS)
+        self.plc[self.FINGERS] = self.OPEN
         self.note = ""  # for the user, why the sequence stands still
         self._tasks: list[Task] = []
         self._running = False
-        self._set(cell.HOME, 0.0)
 
-    def _set(self, joints: Sequence[float], shuttle: float) -> None:
-        for axis, q in zip(self.nc.axes, (*joints, shuttle), strict=True):
-            axis.actual, axis.set = axis.set, float(q)
+    # what a demo adds
+
+    def _look_up(self, scene: Scene) -> None:
+        """Object numbers; a real program has them in E_SimObj."""
+        robot, gripper = find(scene, "Roboter"), find(scene, "Greifer")
+        self.arm = Arm(robot.template.params)
+        self.gripper, self.finger, tcp = gripper.id, gripper.template.ids[1], gripper.template.ids[-1]
+        self.tool = frames.inv(world(scene, robot.template.ids[-1])) @ world(scene, tcp)
+
+    def _sequences(self) -> list[Task]:
+        """They run side by side, one step of each per cycle."""
+        raise NotImplementedError
+
+    def _positions(self) -> Sequence[float]:
+        """Of all NC axes."""
+        return self.q
+
+    # ---------------------------------------------------------------- cycle
 
     def cycle(self) -> None:
         with self.plc.lock, self.nc.lock:
@@ -135,41 +143,23 @@ class Program:
                     next(task)
             except Problem as e:
                 self._halt(str(e))
-            for axis in self.nc.axes:
-                axis.actual = axis.set
+            for axis, position in zip(self.nc.axes, self._positions(), strict=True):
+                axis.actual = axis.set = float(position)
 
     def _halt(self, note: str) -> None:
         self._tasks, self.note = [], note
-        self.plc.ctrl.bCycle = False
+        self.plc.ctrl.bCycle = self.plc.ctrl.bReset = False
 
     def _start(self) -> None:
         self.note = ""
-        scene = self.scene()
         try:
-            self._look_up(scene)
+            self._look_up(self.scene())
         except (KeyError, StopIteration):
             self.note = "Im Projekt fehlt etwas, das das Demo-Programm braucht"
             return
         self._clear_commands()
-        self.plc[cell.GRIPPER] = cell.OPENING
-        self.q = np.array([a.set for a in self.nc.axes[:6]])
-        self.shuttle = self.nc.axes[6].set
-        self.free = self.done = False
-        self._tasks = [self._robot(), self._shuttle(), self._output()]
-
-    def _look_up(self, scene: Scene) -> None:
-        """Object numbers; a real program has them in E_SimObj."""
-
-        def find(name: str) -> Obj:
-            return next(o for o in scene.objects if o.name == name)
-
-        robot, gripper = find("Roboter"), find("Greifer")
-        self.arm = Arm(robot.template.params)
-        self.gripper, self.finger, tcp = gripper.id, gripper.template.ids[1], gripper.template.ids[-1]
-        flange = robot.template.ids[-1]
-        self.tool = frames.inv(world(scene, flange)) @ world(scene, tcp)
-        self.carrier = find("Werkstückträger").id
-        self.trays = {part: find(f"Tray {part}").id for part in GRIP}
+        self.plc[self.FINGERS] = self.OPEN
+        self._tasks = self._sequences()
 
     # ---------------------------------------------------------------- blocks
 
@@ -185,6 +175,10 @@ class Program:
         start = int(self.plc.ctrl.nLifeCount[0])
         yield from self._wait(lambda: (int(self.plc.ctrl.nLifeCount[0]) - start) % 2**32 >= 2)
 
+    def _pause(self, seconds: float) -> Task:
+        for _ in range(round(seconds / CYCLE)):
+            yield
+
     def _pose(self, i: int) -> frames.Mat:
         return frames.pose_to_mat(*self.plc.obj[i - 1]["stPose"])
 
@@ -197,8 +191,8 @@ class Program:
             self.q = joints(smooth(k / steps))
             yield
 
-    def _joint_move(self, target: np.ndarray) -> Task:
-        start, way = self.q, target - self.q
+    def _joint_move(self, target: Sequence[float]) -> Task:
+        start, way = self.q, np.array(target) - self.q
         time_needed = max(profile(abs(w), v, a) for w, v, a in zip(way, JOINT_SPEED, JOINT_ACC, strict=True))
         yield from self._move(time_needed, lambda s: start + s * way)
 
@@ -217,8 +211,8 @@ class Program:
     def _joints(self, tcp: frames.Mat) -> np.ndarray:
         return self.arm.inverse(tcp @ frames.inv(self.tool), self.q)
 
-    def _grip(self, width: float) -> Task:
-        self.plc[cell.GRIPPER] = width
+    def _grip(self, value: float | bool) -> Task:
+        self.plc[self.FINGERS] = value
         yield from self._answer()
         yield from self._wait(lambda: self._state(self.finger, "bInPos"))
 
@@ -231,95 +225,26 @@ class Program:
         self.plc.obj["AttachedTo"][part - 1] = to
         yield from self._wait(lambda: self._state(part, "bAttached") and self._state(part, "nParent") == to)
 
-    # ---------------------------------------------------------------- sequence
-
-    def _pick(self, kind: str) -> Generator[None, None, int]:
-        height, width = GRIP[kind]
-        tray = self.trays[kind]
-        yield from self._wait(lambda: self._state(tray, "nObject") > 0)
-        part = int(self._state(tray, "nObject"))
+    def _take(self, part: int, height: float, closed: float | bool) -> Task:
+        """Grip a part where it lies, height above its origin, and lift it."""
         target = self._pose(part) @ frames.translation([0, 0, height]) @ DOWN
         above = frames.translation([0, 0, APPROACH]) @ target
         yield from self._joint_move(self._joints(above))
         yield from self._line_move(target)
-        yield from self._grip(width)
+        yield from self._grip(closed)
         yield from self._attach(part, self.gripper)
         yield from self._line_move(above)
-        return part
 
-    def _place(self, part: int, kind: str, on: int, z: float) -> Task:
-        height, _ = GRIP[kind]
-        target = self._pose(on) @ frames.translation([0, 0, z + height]) @ DOWN
+    def _put(self, part: int, height: float, on: int, place: Sequence[float]) -> Task:
+        """Set the part in the gripper down on another object, place seen from its origin."""
+        target = self._pose(on) @ frames.translation(place) @ frames.translation([0, 0, height]) @ DOWN
         above = frames.translation([0, 0, APPROACH]) @ target
         yield from self._joint_move(self._joints(above))
         yield from self._line_move(target)
         yield from self._attach(part, on)
-        yield from self._grip(cell.OPENING)
+        yield from self._grip(self.OPEN)
         yield from self._line_move(above)
-        if kind in cell.MOUNTS and not self._state(part, "bMountOk"):
-            raise Problem(f"{kind} sitzt nicht richtig: {self._state(part, 'fMountDev'):.2f} mm daneben")
-
-    def _robot(self) -> Task:
-        yield from self._joint_move(np.array(cell.HOME))
-        while True:
-            self.plc.ctrl.bCycle = True
-            housing = yield from self._pick(cell.HOUSING)
-            self.plc.ctrl.bCycle = False
-            yield from self._wait(lambda: self.free)  # the carrier is empty and in its place
-            yield from self._place(housing, cell.HOUSING, self.carrier, 0.0)
-            parts = {cell.HOUSING: housing}
-            for kind, (to, z) in cell.MOUNTS.items():
-                parts[kind] = yield from self._pick(kind)
-                yield from self._place(parts[kind], kind, parts[to], z)
-            self.free, self.done = False, True
-            self.plc["MAIN.nProducts"] += 1
-
-    def _shuttle(self) -> Task:
-        yield from self._shuttle_to(0.0)
-        while True:
-            self.free = True
-            yield from self._wait(lambda: self.done)
-            self.done = False
-            yield from self._shuttle_to(cell.STROKE)
-            yield from self._wait(lambda: self._state(self.carrier, "nCount") == 0)  # until the sink has it
-            yield from self._shuttle_to(0.0)
-
-    def _shuttle_to(self, target: float) -> Task:
-        start, way = self.shuttle, target - self.shuttle
-        steps = max(math.ceil(profile(abs(way), SHUTTLE_SPEED, SHUTTLE_ACC) / CYCLE), 1)
-        for k in range(1, steps + 1):
-            self.shuttle = start + smooth(k / steps) * way
-            yield
-
-    def _output(self) -> Task:
-        """Last task of the cycle: positions to the drives."""
-        while True:
-            self._set(self.q, self.shuttle)
-            yield
 
 
-class StandIn:
-    """Runs the program in a thread, reachable over ADS."""
-
-    def __init__(self, scene: Callable[[], Scene]):
-        self.program = Program(scene)
-        self._runtime = Runtime({501: self.program.nc, 851: self.program.plc}, demo.IP)
-        self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="demo", daemon=True)
-        self._thread.start()
-
-    @property
-    def note(self) -> str:
-        return self.program.note
-
-    def close(self) -> None:
-        self._stop.set()
-        self._thread.join(2)
-        self._runtime.close()
-
-    def _run(self) -> None:
-        due = time.perf_counter()
-        while not self._stop.is_set():
-            self.program.cycle()
-            due = max(due + CYCLE, time.perf_counter() - 0.05)
-            time.sleep(max(due - time.perf_counter(), 0))
+def find(scene: Scene, name: str) -> Obj:
+    return next(o for o in scene.objects if o.name == name)

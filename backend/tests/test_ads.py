@@ -1,5 +1,6 @@
 """The link against a stand-in for TwinCAT, over real ADS and TCP."""
 
+import threading
 import time
 
 import numpy as np
@@ -190,6 +191,33 @@ def test_states_are_written_without_touching_the_commands(runtime, plc_device, l
     assert not plc_device["GVL_IO.bLight"]
 
 
+def test_two_simulators_on_one_plc(runtime, plc_device, link):
+    """The second one only reads the variables, until the first one has ended."""
+    ended = threading.Event()
+
+    def other() -> None:
+        while not ended.wait(0.005):
+            with plc_device.lock:
+                plc_device.ctrl.nLifeCount += 1
+
+    plc_device.ctrl.nLifeCount = 1
+    plc_device["MAIN.fPos"] = 12.5
+    thread = threading.Thread(target=other, daemon=True)
+    thread.start()
+    link.load(scene(plc("MAIN.fPos"), sensors=[("GVL_IO.bLight", False)]))
+    wait(lambda: "ein anderer Simulator schreibt schon in GVL_Sim" in link.steps[3].text)
+    assert states(link) == ["ok", "ok", "ok", "error"]
+    assert link.read() == ({1: 12.5}, None)
+    ctrl = np.array([(True, False, plcif.VERSION, 0)], plcif.CTRL_STATE).tobytes()
+    link.write(ctrl, {1: record(bExists=True)}, {40: True})
+    assert not (plc_device.ctrl.bLive or plc_device.obj[0]["bExists"] or plc_device["GVL_IO.bLight"])
+    ended.set()
+    thread.join()
+    wait(lambda: states(link)[3] == "ok")
+    link.write(ctrl, {1: record(bExists=True)}, {40: True})
+    assert plc_device.ctrl.bLive and plc_device.obj[0]["bExists"] and plc_device["GVL_IO.bLight"]
+
+
 def test_change_of_the_scene_takes_new_axes(runtime, plc_device, link):
     link.load(scene(nc("Förderer")))
     wait(lambda: states(link)[3] == "ok")
@@ -335,8 +363,7 @@ def test_switched_off(runtime, link):
     link.load(scene(nc("Förderer")))
     wait(lambda: link.online)
     link.load(scene(nc("Förderer"), cfg=AdsConfig(enabled=False)))
-    wait(lambda: not link.online)
-    assert states(link) == ["wait"] * 4
+    wait(lambda: not link.online and states(link) == ["wait"] * 4)
 
 
 def test_layout_has_no_gaps():

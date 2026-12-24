@@ -6,7 +6,9 @@ requires-python = ">=3.12"
 dependencies = [
     "cadquery-ocp-novtk>=8.0",
     "fastapi>=0.168",
+    "moderngl>=5.12",
     "numpy>=2.5",
+    "pillow>=12.0",
     "pyads>=3.6",
     "python-fcl>=0.7.0.11",
     "uvicorn>=0.58",

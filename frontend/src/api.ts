@@ -34,7 +34,7 @@ export const api = {
   createProject: (name: string) => post("projects", { name }),
   openProject: (name: string) => post(`${project(name)}/open`),
   copyProject: (source: string, name: string) => post(`${project(source)}/copy`, { name }),
-  createDemo: () => post("demo"),
+  openDemo: (kind: string) => post(`demo/${kind}`),
   templates: () => request<Template[]>("GET", "templates"),
   /** Drawing with these dimensions, fails with a text if they do not fit together. */
   sketch: (kind: string, params: Params) => post<Sketch | null>(`templates/${kind}/sketch`, params),

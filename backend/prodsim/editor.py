@@ -17,6 +17,7 @@ import numpy as np
 from pydantic import TypeAdapter
 
 from . import frames
+from .camera import lens
 from .mechanism import mechanisms
 from .model import WORLD, Geometry, Obj, Pose, Scene, TemplateUse
 from .project import Project
@@ -24,6 +25,7 @@ from .templates import GENERATED, TEMPLATES, Built, Machine, Unreachable
 
 STEPS = 200  # undo steps
 ONE_STEP = 1.0  # seconds, equal changes in a row are undone together (slider, arrow keys)
+FIRST_PORT = 8101  # of the cameras
 
 
 class Editor:
@@ -43,6 +45,7 @@ class Editor:
         result = action(scene)
         _stock(scene)
         _drive(scene)
+        _ports(scene)
         check(scene)
         now = time.monotonic()
         if not (what and self.undo_stack and what == self._last[0] and now - self._last[1] < ONE_STEP):
@@ -306,6 +309,8 @@ class Editor:
                     c.template.ids = [number.get(i, i) for i in c.template.ids]
                 if c.sensor:
                     c.sensor.symbol = ""  # only one sensor can write a variable
+                if c.camera:
+                    c.camera.port = 0  # a free one
                 scene.objects.append(c)
             return number[oid]
 
@@ -380,6 +385,12 @@ def check(scene: Scene) -> None:
             i, steps = parent[i], steps + 1
             if i == o.id or steps > len(ids):
                 raise ValueError("Ein Objekt kann nicht an einem seiner eigenen Teile hängen")
+    ports: dict[int, str] = {}
+    for o in [o for o in scene.objects if o.camera]:
+        lens.check(o.camera)
+        if o.camera.port in ports:
+            raise ValueError(f"Den Port {o.camera.port} benutzt schon „{ports[o.camera.port]}“")
+        ports[o.camera.port] = o.name
 
 
 def _new_id(scene: Scene, stock: bool = False) -> int:
@@ -440,6 +451,15 @@ def _stock(scene: Scene) -> None:
             part.collide, part.ref = mag.collide, mag.ref
     magazines = {o.id for o in scene.objects if o.magazine}
     scene.objects = [o for o in scene.objects if o.stock_of is None or o.stock_of in magazines]
+
+
+def _ports(scene: Scene) -> None:
+    """Each new camera gets a port of its own."""
+    used = {o.camera.port for o in scene.objects if o.camera}
+    for o in scene.objects:
+        if o.camera and not o.camera.port:
+            o.camera.port = next(p for p in range(FIRST_PORT, 65536) if p not in used)
+            used.add(o.camera.port)
 
 
 def _drive(scene: Scene) -> None:

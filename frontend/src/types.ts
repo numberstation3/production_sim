@@ -48,6 +48,25 @@ export interface Sensor {
   invert: boolean;
 }
 
+/** Z of the object is the viewing direction, in the picture X points to the right and Y down. */
+export interface Camera {
+  width: number; // px
+  height: number;
+  pixel: number; // size of a pixel in µm
+  fx: number; // px
+  fy: number;
+  cx: number;
+  cy: number;
+  distortion: [number, number, number, number, number]; // k1, k2, p1, p2, k3
+  mono: boolean;
+  fps: number;
+  exposure: number;
+  light: number;
+  noise: number;
+  distance: number; // working distance in mm
+  port: number;
+}
+
 export interface Mount {
   to: string;
   pose: Pose;
@@ -86,6 +105,7 @@ export interface Obj {
   geometry: Geometry | null;
   axis: Axis | null;
   sensor: Sensor | null;
+  camera: Camera | null;
   magazine: Magazine | null;
   mount: Mount | null;
   template: { kind: string; params: Params; ids: number[]; asset: string } | null;
@@ -107,7 +127,7 @@ export interface Scene {
   collision: boolean;
   collision_ignore: [string, string][];
   ads: AdsConfig;
-  demo: boolean; // a stand-in answers at 127.0.0.1
+  demo: string; // kind of the demo project, its stand-in answers at 127.0.0.1
 }
 
 export interface Step {
@@ -122,8 +142,10 @@ export interface Status {
   recording: boolean;
   period: number; // ms
   work: number; // ms
-  note: string; // from the stand-in of the demo project
+  note: string; // from the stand-in of a demo project
   plc: boolean; // the PLC gives the commands, so nothing can be attached by hand
+  cameras: Record<string, { fps: number; error: string }>; // by object
+  camera_note: string; // if the process of the cameras does not run
   ads: {
     online: boolean;
     steps: Step[];
@@ -145,6 +167,7 @@ export interface TemplateParam {
   extra: boolean; // only the simulator needs it, TwinCAT does not know it
   min: number | null;
   max: number | null;
+  step: number | null; // only multiples of it
 }
 
 /** Line drawing of a kinematic with its dimensions and axes. */

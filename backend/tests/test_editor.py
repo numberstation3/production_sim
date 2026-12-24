@@ -380,3 +380,28 @@ def test_workspace(workspace):
     geometry = copy.load().objects[0].geometry
     assert isinstance(geometry, Geometry) and geometry.asset in copy.assets
     assert set(workspace.projects()) == {"Zelle 1", "Zelle 2"}
+
+
+def test_every_camera_has_its_own_port(ed):
+    def port(i):
+        return ed.scene.get(i).camera.port
+
+    a, b = add(ed, "camera"), add(ed, "camera")
+    assert (port(a), port(b)) == (8101, 8102)
+    ed.delete([a])
+    copy = ed.duplicate(b)
+    assert port(copy) == 8101
+    ed.patch(copy, {"camera": {"port": 9000}})
+    with pytest.raises(ValueError, match="Den Port 9000 benutzt schon „Kamera 2"):
+        ed.patch(b, {"camera": {"port": 9000}})
+
+
+def test_camera_from_the_data_sheet(ed):
+    i = ed.insert_template("camera", {"width": 2448, "height": 2048, "focal": 16, "distance": 400})
+    camera, pose = ed.scene.get(i).camera, ed.scene.get(i).pose
+    assert (camera.fx, camera.fy, camera.cx, camera.cy) == (4637.681, 4637.681, 1223.5, 1023.5)
+    assert pose == Pose(z=400, w=180)  # looks down
+    with pytest.raises(ValueError, match="„Breite“ muss ein Vielfaches von 8 sein"):
+        ed.insert_template("camera", {"width": 1001})
+    with pytest.raises(ValueError, match="Verzeichnung"):
+        ed.patch(i, {"camera": {"distortion": [-9, 0, 0, 0, 0], "fx": 1000}})

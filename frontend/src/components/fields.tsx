@@ -1,11 +1,19 @@
 import { type ReactNode, useId, useRef, useState } from "react";
 import { calculate } from "../calculate";
+import { toast } from "../store";
 import { Icon, type IconName } from "./icons";
 
 export const format = (value: number, digits = 3) => {
   const text = value.toFixed(digits).replace(/\.?0+$/, "");
   return text === "-0" ? "0" : text;
 };
+
+export function copyText(text: string): void {
+  navigator.clipboard.writeText(text).then(
+    () => toast(`Kopiert: ${text}`),
+    () => toast(text), // no access to the clipboard, at least show it
+  );
+}
 
 interface NumberProps {
   value: number | null;

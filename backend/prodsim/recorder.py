@@ -13,8 +13,8 @@ from typing import Any
 
 import numpy as np
 
-from .engine import ATTACHED, DETECT, EXISTS, HEAD, RECORD
 from .model import Scene
+from .motion import ATTACHED, DETECT, EXISTS, decode
 from .sim import Event
 
 GAP = 0.15  # an axis that stands still for a shorter time counts as moving, in seconds
@@ -40,7 +40,7 @@ class Recorder:
     def frame(self, data: bytes) -> None:
         """Write a frame, the first one must be complete."""
         with self._lock:
-            self._begun = self._begun or bool(HEAD.unpack_from(data)[1])
+            self._begun = self._begun or decode(data)[1]
             if self._begun and not self._file.closed:
                 self._file.write(LENGTH.pack(len(data)) + data)
 
@@ -76,8 +76,8 @@ def read_frames(path: Path) -> Iterator[tuple[float, bool, np.ndarray]]:
         at += LENGTH.size
         if at + size > len(data):
             return
-        _, key, count, _, t = HEAD.unpack_from(data, at)
-        yield t, bool(key), np.frombuffer(data, RECORD, count, at + HEAD.size)
+        t, key, _, records = decode(data, at)
+        yield t, key, records
         at += size
 
 

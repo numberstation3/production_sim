@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.12">
+  <DUT Name="E_SimObj" Id="{966b366d-ed4f-531e-a325-32b3d9f041b6}">
+    <Declaration><![CDATA[// Numbers of the objects in the simulator project "Links nach rechts".
+// This file is generated, do not edit it.
+// Parts of magazines are not listed, the magazine gives their number in nObject.
+{attribute 'qualified_only'}
+{attribute 'strict'}
+TYPE E_SimObj :
+(
+	World := 0,
+	Arbeitstisch := 1,
+	Roboter := 2,
+	MCS := 3,
+	A1 := 4,
+	A2 := 5,
+	A3 := 6,
+	A4 := 7,
+	A5 := 8,
+	A6 := 9,
+	Greifer := 10,
+	Finger_links := 11,
+	Finger_rechts := 12,
+	TCP := 13,
+	Ablage_links := 14,
+	Ablage_rechts := 15,
+	Netzteil_1 := 16,
+	Netzteil_2 := 17,
+	Relais_1 := 18,
+	Relais_2 := 19,
+	Drehgeber_1 := 20,
+	Drehgeber_2 := 21,
+	Kamerahalter := 22,
+	Kamera_oben := 23,
+	Kamera_am_Greifer := 24
+) UINT;
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

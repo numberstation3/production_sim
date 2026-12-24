@@ -13,6 +13,7 @@ const TEMPLATE_ICONS: Record<string, IconName> = {
   sink: "sink",
   beam: "sensor",
   zone: "zone",
+  camera: "camera",
   h_bot: "portal",
   five_axes_2: "portal",
   five_axes_3: "portal",
@@ -37,6 +38,7 @@ export function kindOf(o: Obj, templates: Template[]): [IconName, string] {
     const { kind } = o.template;
     return [templateIcon(kind), templates.find((t) => t.kind === kind)?.title ?? "Vorlage"];
   }
+  if (o.camera) return ["camera", "Kamera"];
   if (o.sensor?.removes) return ["sink", "Teilesenke"];
   if (o.sensor) return o.sensor.type === "beam" ? ["sensor", "Lichtschranke"] : ["zone", "Bereichssensor"];
   if (o.magazine) return ["magazine", "Magazin"];

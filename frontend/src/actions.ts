@@ -1,6 +1,6 @@
 import { Box3, Matrix4 } from "three";
 import { api } from "./api";
-import { matrixToPose, poseToMatrix, subtree, ZERO } from "./math";
+import { isInside, matrixToPose, poseFor, poseToMatrix, subtree, ZERO } from "./math";
 import { Playback } from "./motion";
 import { get, layoutNow, type Pick, run, set, toast } from "./store";
 import { type Geometry, type Obj, type Params, type Pose, type Template, type Vec3, WORLD } from "./types";
@@ -32,16 +32,65 @@ export function freePlace(size: [number?, number?] = [], foot: Vec3 = [0, 0, 0])
   return { parent, pose: matrixToPose(frame ? frame.clone().invert().multiply(world) : world) };
 }
 
-/** Robot for a new gripper: the selected one or the only one without anything on its flange. */
-function robotWithoutTool(): { robot: Obj; flange: number } | undefined {
-  const { scene, templates, selection } = get();
-  const free = scene.objects.flatMap((robot) => {
+interface Flange {
+  robot: Obj;
+  flange: number;
+}
+
+function flanges(): Flange[] {
+  const { scene, templates } = get();
+  return scene.objects.flatMap((robot) => {
     const use = robot.template;
     const flange = use?.ids.at(-1);
-    if (!flange || !templates.find((t) => t.kind === use?.kind)?.tc_type) return [];
-    return scene.objects.some((o) => o.parent === flange) ? [] : [{ robot, flange }];
+    return flange && templates.find((t) => t.kind === use?.kind)?.tc_type ? [{ robot, flange }] : [];
   });
+}
+
+/** Robot for a new gripper: the selected one or the only one without anything on its flange. */
+function robotWithoutTool(): Flange | undefined {
+  const { scene, selection } = get();
+  const free = flanges().filter((f) => !scene.objects.some((o) => o.parent === f.flange));
   return free.find((f) => f.robot.template?.ids.includes(selection ?? WORLD)) ?? (free.length === 1 ? free[0] : undefined);
+}
+
+/** Robot that is selected, or one of its links or its tool. */
+function selectedRobot(): Flange | undefined {
+  const { scene, selection } = get();
+  return selection === null ? undefined : flanges().find((f) => isInside(scene.objects, selection, f.robot.id));
+}
+
+const BESIDE = 70; // mm from the middle of the flange, there is room beside a gripper
+
+/** Place for a new camera: beside the selected one, at the selected robot, or above the selected object or
+ *  a free place, looking down. */
+function placeForCamera(distance: number): Place & { robot?: Obj } {
+  const { selection, byId } = get();
+  const other = selection === null ? undefined : byId.get(selection);
+  if (other?.camera) {
+    const beside = new Matrix4().makeTranslation(BESIDE, 0, 0);
+    return { parent: other.parent, pose: matrixToPose(poseToMatrix(other.pose).multiply(beside)) };
+  }
+  const at = selectedRobot();
+  if (at) return { parent: at.flange, pose: { ...ZERO, x: BESIDE }, robot: at.robot };
+  const above = other && viewport?.topOf(other.id);
+  if (!above) {
+    const { parent, pose } = freePlace();
+    const down = new Matrix4().makeTranslation(0, 0, distance).multiply(new Matrix4().makeRotationX(Math.PI));
+    return { parent, pose: matrixToPose(poseToMatrix(pose).multiply(down)) };
+  }
+  // it stands on the same table, but does not move with an axis
+  let root: Obj | undefined = other;
+  while (root && root.parent !== WORLD) root = byId.get(root.parent);
+  const parent = root && !root.axis ? root.id : WORLD;
+  const world = new Matrix4().makeRotationX(Math.PI).setPosition(above.x, above.y, above.z + distance);
+  return { parent, pose: matrixToPose((layoutNow().get(parent) ?? new Matrix4()).invert().multiply(world)) };
+}
+
+/** Put a camera where the user looks from. */
+export async function cameraToView(o: Obj): Promise<void> {
+  if (!viewport) return;
+  const pose = poseFor(o, viewport.eye(), layoutNow().get(o.parent), o.axis?.value ?? 0);
+  await run(api.patch(o.id, { pose }));
 }
 
 export async function insertTemplate(t: Template, params: Params): Promise<void> {
@@ -49,6 +98,13 @@ export async function insertTemplate(t: Template, params: Params): Promise<void>
   if (place) {
     const id = await run(api.insertTemplate(t.kind, params, place.flange, ZERO));
     if (id !== undefined) toast(`Der Greifer sitzt am Flansch von „${place.robot.name}“`);
+    added(id);
+    return;
+  }
+  if (t.kind === "camera") {
+    const { parent, pose, robot } = placeForCamera(Number(params.distance));
+    const id = await run(api.insertTemplate(t.kind, params, parent, pose));
+    if (id !== undefined && robot) toast(`Die Kamera sitzt neben dem Flansch von „${robot.name}“ und fährt mit`);
     added(id);
     return;
   }

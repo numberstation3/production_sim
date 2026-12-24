@@ -8,7 +8,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from prodsim import templates
+from prodsim import frames, templates
+from prodsim.demo import transfer
+from prodsim.editor import world
 from prodsim.project import Workspace
 from prodsim.server import create_app
 from prodsim.templates import TEMPLATES, machine, serial
@@ -103,7 +105,46 @@ def test_assumptions_and_start_values():
         assert values == real, t.title
 
 
+# ---------------------------------------------------------------------- cameras
+
+
+def test_code_and_addresses_of_the_cameras():
+    text = read("08_kameras.md")
+    example = (ROOT / "examples/pick.py").read_text("utf-8")
+    pieces = re.findall(r"^```python\n(.*?)^```", text, re.S | re.M)
+    assert pieces and all(p in example for p in pieces)
+    station = (ROOT / "backend/prodsim/camera/station.py").read_text("utf-8")
+    pages = set(re.findall(r"`http://localhost:8101(/[\w.]*)`", section(text, "4")))
+    assert pages == {"/", "/image.png", "/stream.mjpg", "/info.json"}
+    assert all(re.search(rf"^GET {re.escape(p)}\s", station, re.M) for p in pages)
+
+
 # ---------------------------------------------------------------------- program structure
+
+
+def test_numbers_of_the_second_example(tmp_path: Path):
+    text = read("10_beispiel_links_rechts.md")
+    project = transfer.create(Workspace(tmp_path))
+    scene = project.load()
+    for numbers, names, _ in rows(section(text, "2")):
+        first, *_, last = re.findall(r"\d+", numbers) * 2
+        named = re.findall(r"`([^`]+)`", names)
+        assert (scene.get(int(first)).name, scene.get(int(last)).name) == (named[0], named[-1])
+    steps = {n for row in rows(section(text, "4")) for n in re.findall(r"\d+", row[0])}
+    main = (ROOT / "plc/LinksRechts/MAIN.TcPOU").read_text("utf-8")
+    assert steps == set(re.findall(r"nStep := (\d+);", main))
+
+    # the values for the picture processing
+    source = (ROOT / "examples/pick.py").read_text("utf-8")
+    changes = re.findall(r"^\| [^|]+ \| `([^`|]+)` \| `([^`|]+)` \|$", section(text, "5"), re.M)
+    assert len(changes) == 3 and all(source.count(old) == 1 for old, _ in changes)
+    mcs = world(scene, 3)
+    for name in ("Relais 1", "Relais 2"):
+        o = next(o for o in scene.objects if o.name == name)
+        corners, _ = project.assets[o.geometry.asset].triangles(o.geometry.node)
+        lying = frames.inv(mcs) @ world(scene, o.id)
+        # label and lamp stand out by half a millimetre
+        assert lying[2, 3] + corners[:, 2].max() == pytest.approx(float(changes[0][1]), abs=0.6)
 
 
 def test_modules():

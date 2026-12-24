@@ -299,6 +299,9 @@ TEMPLATES: dict[str, Template] = {
     "zone": _device(
         "Bereichssensor", "Sensorik", "Meldet Teile in einem Quader", devices.ZoneParams, devices.zone
     ),
+    "camera": _device(
+        "Kamera", "Sensorik", "Livebild über HTTP und RTSP", devices.CameraParams, devices.camera
+    ),
 }
 
 

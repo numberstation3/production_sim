@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 TCP_PORT = 48898
 SYSTEM_PORT = 10000
 RETRY = 2.0  # seconds between two attempts
+WATCH = 0.3  # seconds, longer than the cycle of another simulator
 
 # index groups
 NC_GENERAL, NC_AXIS, NC_AXIS_STATE = 0x1100, 0x4000, 0x4100
@@ -284,15 +285,19 @@ class NcPart:
 
 
 class PlcPart:
-    """GVL_Sim and single variables of the PLC program."""
+    """GVL_Sim and single variables of the PLC program.
 
-    def __init__(self, target: Target, scene: Scene):
+    first: this simulator does not write into it yet, so look whether another one does.
+    """
+
+    def __init__(self, target: Target, scene: Scene, first: bool = True):
         self.target = target
         self._version = _version(target)
         self._cycle = 0
         self.errors: dict[int, str] = {}  # by object
         self.size = 0  # number of objects in the PLC, 0 = the program has no GVL_Sim that fits
         self.outdated = False  # GVL_Sim has another layout, only the single variables are used
+        self.occupied = False  # another simulator writes into it, this one only reads the variables
         self._written: dict[int, bytes] = {}  # by handle
         gvl = scene.ads.gvl
         ctrl, array = target.symbol(f"{gvl}.stCtrl"), target.symbol(f"{gvl}.aObj")
@@ -301,8 +306,10 @@ class PlcPart:
             sizes = (ctrl.size, row.size if row else 0)
             self.outdated = sizes != (plcif.CTRL.itemsize, plcif.OBJ.itemsize)
         if ctrl and array and not self.outdated:
-            self.size = array.size // plcif.OBJ.itemsize
             self._ctrl = target.handle(f"{gvl}.stCtrl")
+            self.occupied = first and self._others()
+        if ctrl and array and not self.outdated and not self.occupied:
+            self.size = array.size // plcif.OBJ.itemsize
             self._array = target.handle(f"{gvl}.aObj")
             self._rows = [target.handle(f"{gvl}.aObj[{n}]") for n in range(1, self.size + 1)]
             for o in scene.objects:
@@ -325,8 +332,22 @@ class PlcPart:
             other = owner.setdefault(o.sensor.symbol.lower(), o)
             if other is not o:
                 self.errors[o.id] = f"SPS-Variable „{o.sensor.symbol}“ gehört schon zu „{other.name}“"
-            elif self._writable(o.id, o.sensor.symbol):
+            elif not self.occupied and self._writable(o.id, o.sensor.symbol):
                 self._outputs[o.id] = (target.handle(o.sensor.symbol), o.sensor.invert)
+
+    def _others(self) -> bool:
+        """Whether another simulator is at work: it counts its cycles in nLifeCount."""
+
+        def count() -> int:
+            data = self.target.read(SYM_VALUE, self._ctrl, plcif.CTRL.itemsize)
+            return int(np.frombuffer(data, plcif.CTRL)["nLifeCount"][0])
+
+        before, end = count(), time.monotonic() + WATCH
+        while before and time.monotonic() < end:
+            time.sleep(0.01)
+            if count() != before:
+                return True
+        return False
 
     def _number(self, oid: int, name: str) -> struct.Struct | None:
         s = self.target.symbol(name)
@@ -568,7 +589,8 @@ class Link:
             self._swap("_nc", _look_up_nc(scene, steps[2]))
         if changed or self._plc is None or not self._plc.size:
             steps[3] = _steps()[3]
-            self._swap("_plc", _look_up_plc(scene, steps[3]))
+            writing = self._plc is not None and self._plc.size > 0
+            self._swap("_plc", _look_up_plc(scene, steps[3], not writing))
 
     def _disconnect(self) -> None:
         self._swap("_nc", None)
@@ -679,12 +701,12 @@ def _look_up_nc(scene: Scene, step: Step) -> NcPart | None:
     return part
 
 
-def _look_up_plc(scene: Scene, step: Step) -> PlcPart | None:
+def _look_up_plc(scene: Scene, step: Step, first: bool) -> PlcPart | None:
     cfg = scene.ads
     target = Target(cfg.net_id, cfg.plc_port)
     try:
         state = target.state()
-        part = PlcPart(target, scene)
+        part = PlcPart(target, scene, first)
     except ERRORS as e:
         target.close()
         if getattr(e, "err_code", 0) not in ERR_NO_PORT:
@@ -698,8 +720,12 @@ def _look_up_plc(scene: Scene, step: Step) -> PlcPart | None:
     elif part.outdated:
         text += f", aber {cfg.gvl} ist anders aufgebaut, als der Simulator es erwartet"
         hint = "Bitte die Bausteine aus dem Ordner plc/Sim neu in das SPS-Projekt übernehmen."
+    elif part.occupied:
+        text += f", aber ein anderer Simulator schreibt schon in {cfg.gvl}"
+        hint = "Dieser hier liest nur mit. Er übernimmt, sobald der andere beendet oder getrennt ist."
     else:
         text += f", aber ohne {cfg.gvl}. Zum Anhängen und für Sensoren die Bausteine aus plc/Sim einbinden"
-    kind = "error" if part.errors or part.outdated else "ok" if part.size else "info"
+    wrong = part.errors or part.outdated or part.occupied
+    kind = "error" if wrong else "ok" if part.size else "info"
     step.set(kind, ". ".join([text, *part.errors.values()]), hint)
     return part

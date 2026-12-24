@@ -8,6 +8,9 @@
 // The commands of an object that is not in the scene are cleared, too. So a part that
 // comes back in its magazine later begins without an old command.
 FUNCTION_BLOCK FB_SimLink
+VAR_INPUT
+    bRestart   : BOOL;        // begin again: TRUE until bOk drops
+END_VAR
 VAR_OUTPUT
     bOk        : BOOL;        // live mode, the states in GVL_Sim are up to date
     sInfo      : STRING(63);  // state as text
@@ -41,6 +44,8 @@ ELSIF nStep = 1 AND GVL_Sim.stCtrl.nLifeCount - nStamp >= 2 THEN
     sInfo := 'Running';
     GVL_Sim.stCtrl.bReset := FALSE;
     nStep := 2;
+ELSIF nStep = 2 AND bRestart THEN
+    nStep := 0;
 END_IF
 
 // ---- no command may be left over from the last run or from the last life of a part ----

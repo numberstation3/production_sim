@@ -7,7 +7,7 @@ import { ERRORS, kindOf } from "../kinds";
 import { layoutWorlds, matrixToPose, subtree, ZERO } from "../math";
 import { ATTACHED, COLLISION, DETECT, EXISTS, MOUNT_OK, type State } from "../motion";
 import { continued } from "../names";
-import { endJog, get, jogAxis, layoutNow, run, send, set, shownMotion, toast, useIsPart, useStore } from "../store";
+import { endJog, get, jogAxis, layoutNow, run, send, set, shownMotion, useIsPart, useStore } from "../store";
 import {
   type Axis,
   type AxisLink,
@@ -21,7 +21,8 @@ import {
   WORLD,
 } from "../types";
 import { loadAsset } from "../viewport/assets";
-import { Button, Check, format, Menu, NumberField, Section, Segmented, Select, TextField } from "./fields";
+import { CameraSection, Preview } from "./CameraSection";
+import { Button, Check, copyText, format, Menu, NumberField, Section, Segmented, Select, TextField } from "./fields";
 import { Icon } from "./icons";
 import { ParamForm } from "./ParamForm";
 import { SketchView, TypeInfo, useSketch } from "./SketchView";
@@ -89,6 +90,7 @@ function Properties({ o, patch }: { o: Obj; patch: Patch }) {
   if (!o.magazine) more.push(["Magazin (Raster aus Teilen)", () => patch({ magazine: {} })]);
   if (!o.mount) more.push(["Montageprüfung (sitzt das Teil richtig?)", () => patch({ mount })]);
   if (!o.sensor) more.push(["Sensor", () => patch({ sensor: { type: "beam" } })]);
+  if (!o.camera) more.push(["Kamera (Livebild für die Bildverarbeitung)", () => patch({ camera: {} })]);
   return (
     <>
       {isPart ? <DrivenSection o={o} /> : <PoseSection o={o} patch={patch} />}
@@ -98,6 +100,7 @@ function Properties({ o, patch }: { o: Obj; patch: Patch }) {
       {o.geometry && <GeometrySection o={o} patch={patch} />}
       {o.axis && <AxisSection o={o} axis={o.axis} patch={patch} isPart={isPart} />}
       {o.sensor && <SensorSection o={o} patch={patch} />}
+      {o.camera && <CameraSection o={o} patch={patch} />}
       {o.magazine && <MagazineSection o={o} patch={patch} />}
       {o.mount && <MountSection o={o} mount={o.mount} patch={patch} />}
       <PlcSection o={o} patch={patch} />
@@ -400,13 +403,6 @@ function JogSection({ o }: { o: Obj }) {
         )}
       </div>
     </Section>
-  );
-}
-
-function copyText(text: string): void {
-  navigator.clipboard.writeText(text).then(
-    () => toast(`Kopiert: ${text}`),
-    () => toast(text), // no access to the clipboard, at least show it
   );
 }
 
@@ -884,6 +880,7 @@ function LiveValues({ o }: { o: Obj }) {
   if (has(COLLISION)) lines.push(["Kollision", <b className="bad">ja</b>]);
   return (
     <div className="content">
+      {o.camera && live && <Preview o={o} />}
       <dl className="values">
         {lines.map(([k, v]) => (
           <div key={k}>

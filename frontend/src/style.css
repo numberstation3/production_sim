@@ -853,6 +853,12 @@ input[type="color"] {
   gap: 8px 6px;
 }
 
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 6px;
+}
+
 .grid3 .number:has(.unit) input {
   padding-right: 26px;
 }
@@ -1064,6 +1070,31 @@ input[type="color"] {
   background: var(--danger-weak);
 }
 
+.preview {
+  display: grid;
+  gap: 8px;
+}
+
+.preview .picture {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--raised);
+  text-align: center;
+}
+
+.preview .picture p {
+  padding: 12px;
+}
+
+.preview .picture a,
+.preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -1084,6 +1115,10 @@ input[type="color"] {
 .tag .button {
   width: 22px;
   min-height: 24px;
+}
+
+.content details > * + * {
+  margin-top: 8px;
 }
 
 .content details > summary {
@@ -1235,6 +1270,11 @@ dialog fieldset {
 
 .line .field {
   flex: 1;
+}
+
+.offers {
+  display: grid;
+  gap: 8px;
 }
 
 .offer {

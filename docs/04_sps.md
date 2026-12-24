@@ -2,7 +2,7 @@
 
 Ohne SPS-Programm bewegen sich schon alle Achsen, die mit der NC verknüpft sind ([`03_ads.md`](03_ads.md)). Dieses Kapitel beschreibt, wie die SPS Teile anhängt, Sensoren liest und die Lage aller Objekte bekommt.
 
-> **Stand:** Die Bausteine und das Demo-Programm sind mit einem eigenen kleinen ST-Interpreter gegen die Simulation getestet, auch das Beispiel in §4. **In TwinCAT sind sie noch nicht übersetzt.**
+> **Stand:** Die Bausteine und beide Beispielprogramme sind mit einem eigenen kleinen ST-Interpreter gegen die Simulation getestet, auch das Beispiel in §4. **In TwinCAT sind sie noch nicht übersetzt.**
 
 ## 1. Bausteine übernehmen
 
@@ -62,6 +62,7 @@ Jedes Objekt steht unter seiner Nummer in `GVL_Sim.aObj`. Die Nummer zeigt der S
 - `bOk` kommt, nachdem die Simulation auf ihren Anfang zurückgegangen ist. Ablauf und Simulation beginnen also immer mit demselben Zustand.
 - `bOk` fällt, wenn jemand im Browser auf **Bearbeiten** oder **Zurücksetzen** drückt oder die Verbindung länger als 500 ms fehlt. Dabei löscht der Baustein alle Befehle in `GVL_Sim`.
 - `sInfo` nennt den Grund als Text.
+- `bRestart` lässt den Ablauf selbst von vorn beginnen: auf TRUE setzen, bis `bOk` fällt. Das wirkt wie **Zurücksetzen** im Browser.
 
 Außerdem nimmt der Baustein die Befehle an Objekte zurück, die gerade nicht in der Szene sind. Erscheint ein verbrauchtes Teil wieder im Magazin, beginnt es deshalb ohne alten Befehl. Der Ablauf muss dafür nichts tun.
 
@@ -170,11 +171,16 @@ Im Simulator nichts auswählen und rechts **E_SimObj.TcDUT** herunterladen. Die 
 
 Teile aus Magazinen stehen nicht darin. Ihre Nummer liefert das Magazin im Betrieb mit `nObject`, und nur diese Nummern werden wieder benutzt, wenn ein Magazin gelöscht oder verkleinert wurde.
 
-## 9. Demo-Programm
+## 9. Beispielprogramme
 
-`plc/Demo` enthält das Programm zur Demo-Zelle: sechs PTP-Achsen, eine Linearachse, vier Teile je Gerät. Im Test dauert ein Gerät etwa 11 s.
+| Ordner | Projekt im Simulator | Inhalt |
+|---|---|---|
+| `plc/LinksRechts` | „Links nach rechts“ | ein Roboter setzt sechs Teile um, eine einzige Schrittkette. **Zum Einstieg**, Anleitung in [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md) §3 |
+| `plc/Demo` | Demo-Zelle | Roboter und Linearachse arbeiten gleichzeitig, mit Magazinen und Teilesenke, vier Teile je Gerät. Im Test dauert ein Gerät etwa 11 s |
 
-1. **SPS-Projekt:** Bibliotheken `Tc2_Standard` und `Tc2_MC2`, Task mit 10 ms. Das leere `MAIN` löschen, dann alle Dateien aus `plc/Sim` und `plc/Demo` hinzufügen.
+Beide brauchen zusätzlich `plc/Robot`. So geht es mit der Demo-Zelle:
+
+1. **SPS-Projekt:** Bibliotheken `Tc2_Standard` und `Tc2_MC2`, Task mit 10 ms. Das leere `MAIN` löschen, dann alle Dateien aus `plc/Sim`, `plc/Robot` und `plc/Demo` hinzufügen.
 2. **NC-Achsen** anlegen, Namen genau so:
 
    | Achse | Einheit | Tempo, Beschleunigung mindestens | verknüpfen mit |
@@ -188,7 +194,7 @@ Teile aus Magazinen stehen nicht darin. Ihre Nummer liefert das Magazin im Betri
 
 Der Ablauf steht in `MAIN` in den Aktionen `RobotSequence` und `ShuttleSequence`. `MAIN.sInfo` sagt, worauf er wartet. Meldet eine NC-Achse einen Fehler, ihn in XAE quittieren und im Browser **Zurücksetzen** drücken.
 
-`FB_DemoRobot` ersetzt hier eine Transformation. Er rechnet die Achswinkel für einen senkrecht nach unten zeigenden Greifer und fährt nur PTP, also keine Geraden. Für die Demo genügt das, für einen echten Roboter ist er nicht gedacht.
+`FB_DemoRobot` ersetzt hier eine Transformation. Er rechnet die Achswinkel für einen senkrecht nach unten zeigenden Greifer und fährt nur PTP, also keine Geraden. Für die Beispiele genügt das, für einen echten Roboter ist er nicht gedacht.
 
 ## 10. Kartesisch fahren
 

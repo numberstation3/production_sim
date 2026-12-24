@@ -39,7 +39,7 @@ Zahlenfelder rechnen kleine Ausdrücke aus, zum Beispiel `120+35/2`. Die Pfeilta
 
 ## 3. Projekte
 
-Ein Klick auf den Projektnamen öffnet die Liste: öffnen, neu anlegen, kopieren, Demo-Zelle. Jedes Projekt ist ein Ordner unter `projects/` und lässt sich als Ganzes weitergeben. Kopien enthalten keine Aufzeichnungen.
+Ein Klick auf den Projektnamen öffnet die Liste: öffnen, neu anlegen, kopieren. Unter **Beispiele** starten zwei fertige Projekte ohne TwinCAT, die Demo-Zelle und „Links nach rechts“ ([`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md)). Jedes Projekt ist ein Ordner unter `projects/` und lässt sich als Ganzes weitergeben. Kopien enthalten keine Aufzeichnungen.
 
 ## 4. Objekte einfügen
 
@@ -50,7 +50,7 @@ Ein Klick auf den Projektnamen öffnet die Liste: öffnen, neu anlegen, kopieren
 | Kinematik | **Roboter, Delta, SCARA …** mit allen Typen der TwinCAT-Transformation, Linearachse, Rundtisch, Parallelgreifer |
 | Aufbau | Arbeitstisch, Quader, Zylinder, Koordinatensystem |
 | Material | Magazin / Tray, Teilesenke |
-| Sensorik | Lichtschranke, Bereichssensor |
+| Sensorik | Lichtschranke, Bereichssensor, Kamera |
 
 **Roboter, Delta, SCARA …** öffnet eine Übersicht mit 24 Typen. Nach der Auswahl erscheinen Skizze und Maße, getrennt nach **Maße wie in TwinCAT** und **Nur im Simulator**. Was jeder Typ bedeutet, steht in [`07_kinematiken.md`](07_kinematiken.md).
 
@@ -58,7 +58,7 @@ Ein Klick auf den Projektnamen öffnet die Liste: öffnen, neu anlegen, kopieren
 
 Die Maße von Kinematiken und Tischen lassen sich später unter **Maße** ändern.
 
-**Wo ein neues Objekt steht:** auf einem freien Platz in der Bildmitte. Steht dort schon etwas, zum Beispiel ein Tisch, dann steht es darauf und ist daran befestigt. Ein Parallelgreifer kommt gleich an den Flansch, wenn ein Roboter ohne Greifer ausgewählt ist oder es nur einen solchen Roboter gibt.
+**Wo ein neues Objekt steht:** auf einem freien Platz in der Bildmitte. Steht dort schon etwas, zum Beispiel ein Tisch, dann steht es darauf und ist daran befestigt. Ein Parallelgreifer kommt gleich an den Flansch, wenn ein Roboter ohne Greifer ausgewählt ist oder es nur einen solchen Roboter gibt. Eine Kamera hängt über dem ausgewählten Objekt oder sitzt am ausgewählten Roboter.
 
 **STEP und STL:** Datei in die Ansicht ziehen oder **STEP / STL** drücken.
 
@@ -128,16 +128,20 @@ Mit **automatisch nachfüllen** kommt nach dem letzten Teil und der Wartezeit ei
 | Art | Erkennt |
 |---|---|
 | Strahl | Teile, die ihn von seinem Nullpunkt aus in X-Richtung unterbrechen |
-| Bereich | Teile, die einen Quader berühren. Der Nullpunkt liegt in dessen Mitte |
+| Bereich | Teile, von denen etwas in einem Quader liegt. Der Nullpunkt liegt in dessen Mitte |
 
 - **reagiert auf** beschränkt den Sensor auf bestimmte Teiletypen. Ohne Auswahl erkennt er jeden Körper, auch einen Tisch.
 - Der Zustand steht in `GVL_Sim.aObj[n].bDetect`. Zusätzlich schreibt der Simulator ihn auf Wunsch in eine beliebige BOOL-Variable der SPS, auch invertiert. So bleibt das SPS-Programm dasselbe wie an der echten Anlage. Jeder Sensor braucht dafür eine eigene Variable, beim Verdoppeln bleibt das Feld in der Kopie leer.
+
+**Welches Teil hält der Greifer?** Ein kleiner Bereichssensor, am `TCP` des Greifers befestigt, meldet die Nummer in `nObject`. Er muss schmaler sein als das gegriffene Teil, sonst sieht er auch die Finger.
 
 **Teilesenke:** Sie nimmt ein erkanntes Produkt mit allen angehängten Teilen aus der Szene. Die Teile sind danach frei für die Magazine.
 
 - Ohne Auswahl unter **reagiert auf** nimmt sie nur Teile aus Magazinen. Andere Objekte, zum Beispiel eine Palette, verschwinden nur, wenn ihr Typ ausgewählt ist, und kommen erst beim Zurücksetzen wieder.
 - Der Werkstückträger oder Greifer, an dem das Produkt hängt, bleibt stehen.
 - Die Senke meldet mindestens 0,1 s lang, so sieht es auch eine langsame SPS-Task.
+
+**Kameras** liefern Bilder für die Bildverarbeitung und haben ein eigenes Dokument: [`08_kameras.md`](08_kameras.md).
 
 ## 9. Montageprüfung
 

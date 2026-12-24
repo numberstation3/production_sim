@@ -1,4 +1,4 @@
-"""The files in plc/ fit to the simulator: layout, pose functions and the demo program."""
+"""The files in plc/ fit to the simulator: layout, pose functions and the programs of the examples."""
 
 import math
 import re
@@ -10,13 +10,15 @@ from helpers import Cell
 from st import Plc, Record, Routine, StError, layout
 
 from prodsim import fakeplc, frames, plcif
-from prodsim.demo import cell
+from prodsim.demo import cell, transfer
+from prodsim.demo.stand_in import DEMOS
 from prodsim.editor import Editor
 from prodsim.project import Workspace
 from prodsim.server import object_enum
 
 PLC = Path(__file__).parents[2] / "plc"
 FILES = sorted(PLC.glob("*/*.Tc*"))
+FOLDERS = {"montage": "Demo", "umsetzen": "LinksRechts"}  # with the programs of the examples
 
 # ---------------------------------------------------------------------- Tc2_MC2, as far as the demo uses it
 
@@ -52,9 +54,9 @@ def _move(plc, v):
     v["Done"] = v["Execute"] and not v["Busy"]
 
 
-def program(*folders):
-    """folders: with files that replace the ones of the demo program."""
-    plc = Plc(PLC / "Sim", PLC / "Demo", *folders)
+def program(example="montage", *folders):
+    """folders: with files that replace the ones of the example."""
+    plc = Plc(PLC / "Sim", PLC / "Robot", PLC / FOLDERS[example], *folders)
     plc.native("NCTOPLC_AXIS_REF", "VAR SetPos : LREAL; END_VAR")
     plc.native("AXIS_REF", "VAR NcToPlc : NCTOPLC_AXIS_REF; Enabled : BOOL; END_VAR")
     plc.native(
@@ -82,10 +84,13 @@ class PlcProgram:
 
     def __init__(self, scene, *folders, every=1):
         self.every = every
-        self.st = program(*folders)
+        self.st = program(scene.demo, *folders)
         self.main, self.sim = self.st.variables("MAIN"), self.st.variables("GVL_Sim")
-        self.plc = fakeplc.Plc(500, {cell.GRIPPER: "LREAL", cell.BARRIER: "BOOL"})
-        names = [*cell.AXES, cell.SHUTTLE]
+        self.plc = fakeplc.Plc(500, DEMOS[scene.demo].program.SYMBOLS)
+        self.inputs = [o.sensor.symbol for o in scene.objects if o.sensor and o.sensor.symbol]
+        links = [o.axis.link for o in scene.objects if o.axis and o.axis.link]
+        self.outputs = {link.name for link in links if link.source == "plc"}
+        names = [link.name for link in links if link.source == "nc"]
         self.nc = fakeplc.Nc([fakeplc.NcAxis(k, name) for k, name in enumerate(names, 1)])
         self.numbers = [o.id for o in scene.objects]
 
@@ -104,16 +109,19 @@ class PlcProgram:
                     record[name].update(zip(record[name], memory[name].tolist(), strict=True))
                 elif name != "sName":
                     record[name] = memory[name].item()
-        self.main["bLightBarrier"] = self.plc[cell.BARRIER]
+        for name in self.inputs:
+            self.main[name.removeprefix("MAIN.")] = self.plc[name]
         self.st.run("MAIN")
-        self.plc[cell.GRIPPER] = self.main.get("fGripper", 0.0)
+        for name in self.outputs:
+            self.plc[name] = self.main.get(name.removeprefix("MAIN."), 0)
         for name in plcif.CTRL_CMD.names:
             self.plc.ctrl[name] = self.sim["stCtrl"][name]
         for memory, record in pairs:
             for name in plcif.OBJ_CMD.names:
                 memory[name] = record[name]
         if "aRobot" in self.main:
-            for axis, value in zip(self.nc.axes, [*self.main["aRobot"], self.main["stShuttle"]], strict=True):
+            axes = [*self.main["aRobot"], *(self.main[n] for n in ["stShuttle"] if n in self.main)]
+            for axis, value in zip(self.nc.axes, axes, strict=True):
                 axis.actual = value["NcToPlc"]["SetPos"]
 
 
@@ -142,8 +150,9 @@ def test_files_have_the_format_of_twincat():
     assert len(set(ids)) == len(ids) > len(FILES)
 
 
-def test_everything_can_be_translated():
-    assert program().compile() == []
+@pytest.mark.parametrize("example", DEMOS)
+def test_everything_can_be_translated(example):
+    assert program(example).compile() == []
 
 
 @pytest.mark.parametrize(
@@ -194,11 +203,11 @@ def test_layout(name, state, commands):
     assert list(layout(plc.types[name])) == expected
 
 
-def test_version_and_object_numbers(tmp_path):
-    plc = program()
-    assert plc.variables("GVL_SimConst")["VERSION"] == plcif.VERSION
-    text = object_enum(Editor(cell.create(Workspace(tmp_path))))
-    assert (PLC / "Demo" / "E_SimObj.TcDUT").read_bytes().decode("utf-8") == text
+@pytest.mark.parametrize("example", DEMOS)
+def test_version_and_object_numbers(tmp_path, example):
+    assert program(example).variables("GVL_SimConst")["VERSION"] == plcif.VERSION
+    text = object_enum(Editor(DEMOS[example].create(Workspace(tmp_path))))
+    assert (PLC / FOLDERS[example] / "E_SimObj.TcDUT").read_bytes().decode("utf-8") == text
 
 
 # ---------------------------------------------------------------------- blocks
@@ -364,3 +373,28 @@ def test_example_in_the_documentation(project, tmp_path):
         ("attach", "Gehäuse 1", "Greifer"),
         ("attach", "Gehäuse 1", "Werkstückträger"),
     ]
+
+
+# ---------------------------------------------------------------------- example "Links nach rechts"
+
+
+@pytest.mark.parametrize("every", [1, 3])
+def test_transfer_program(tmp_path, every):
+    """At the end the program itself puts all parts back to the left and begins again."""
+    project = transfer.create(Workspace(tmp_path))
+    scene = project.load()
+    run = Cell(project, scene, PlcProgram(scene, every=every))
+    main = run.program.main
+
+    def parts():
+        return {s.obj.name: s for s in run.sim.states.values() if s.obj.mount}
+
+    before = {name: s.world for name, s in parts().items()}
+    run.run(35, lambda c: main["nStep"] == 40)
+    assert [e[1] for e in run.events if e[0] == "attach" and e[2] == transfer.RIGHT] == list(transfer.PARTS)
+    assert all(s.mount_ok for s in parts().values())
+    run.run(5, lambda c: main["nStep"] == 10)
+    assert all(np.allclose(s.world, before[name]) for name, s in parts().items())
+    run.events = []
+    run.run(5, lambda c: ("attach", "Netzteil 1", transfer.RIGHT) in c.events)
+    assert [e for e in run.events if e[0] == "collision"] == []

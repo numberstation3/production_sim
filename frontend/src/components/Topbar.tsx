@@ -78,7 +78,7 @@ export function Topbar() {
 function AdsChip() {
   const { ads, period, live } = useStore((s) => s.status);
   const enabled = useStore((s) => s.scene.ads.enabled);
-  const demo = useStore((s) => s.scene.demo && s.scene.ads.ip === "127.0.0.1");
+  const demo = useStore((s) => s.scene.demo !== "" && s.scene.ads.ip === "127.0.0.1");
   const problem = ads.steps.find((s) => s.state === "error");
   const look = !enabled ? "off" : !ads.online ? "bad" : problem ? "warn" : "ok";
   const name = demo ? "Demo-Steuerung" : "TwinCAT";

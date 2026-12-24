@@ -3,7 +3,7 @@
   <POU Name="FB_DemoRobot" Id="{0efb82f2-3bdc-50bb-8fd6-05150b8b4eaa}" SpecialFunc="None">
     <Declaration><![CDATA[// Six PTP axes that start and stop together, and the joint angles for a gripper that
 // points straight down. It stands in for a kinematic transformation (TF5113) and can
-// do just what the demo needs: no straight lines, no tilted parts.
+// do just what the examples need: no straight lines, no tilted parts.
 FUNCTION_BLOCK FB_DemoRobot
 VAR_INPUT
     bEnable   : BOOL;                                // switch the axes on

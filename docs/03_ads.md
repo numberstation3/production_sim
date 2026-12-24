@@ -86,7 +86,7 @@ Oben rechts auf die Verbindungsanzeige klicken. Die Einstellungen gehören zum P
 | Zykluszeit | 10 ms. Schneller als die SPS-Task bringt nichts |
 | Globale Variablenliste | `GVL_Sim` |
 
-In der **Demo-Zelle** steht als IP-Adresse `127.0.0.1`, dort antwortet die nachgebildete Steuerung. Mit der Adresse des TwinCAT-Rechners arbeitet dieselbe Zelle mit dem echten Programm aus `plc/Demo`.
+In den beiden **Beispielen** steht als IP-Adresse `127.0.0.1`, dort antwortet die nachgebildete Steuerung. Mit der Adresse des TwinCAT-Rechners arbeitet dieselbe Zelle mit dem echten Programm aus `plc/Demo` oder `plc/LinksRechts`.
 
 ## 4. Fehlersuche
 
@@ -104,6 +104,7 @@ Das Fenster zeigt vier Schritte. Der erste mit einem Warnzeichen ist die Ursache
 | Auf Port 851 läuft kein SPS-Programm | SPS nicht geladen, oder das Projekt hat einen anderen Port | Port im SPS-Projekt nachsehen |
 | SPS läuft, aber ohne GVL_Sim | Die Bausteine aus `plc/Sim` fehlen im Projekt | [`04_sps.md`](04_sps.md) §1 |
 | … GVL_Sim ist anders aufgebaut … | Bausteine und Simulator haben verschiedene Stände. NC-Achsen und einzelne Variablen laufen weiter, Anhängen und Zustände nicht | `plc/Sim` neu übernehmen |
+| … ein anderer Simulator schreibt schon in GVL_Sim | Zwei Simulatoren sind mit derselben SPS verbunden. Der zweite liest nur mit: Achsen bewegen sich, Teile und Sensoren nicht | Einen von beiden beenden, der andere übernimmt nach etwa zwei Sekunden |
 | SPS-Variable „…“ gibt es nicht | Name weicht ab, oder das Programm ist nicht geladen | Variable aus der Liste neu auswählen |
 | SPS-Variable „…“ gehört schon zu „…“ | Zwei Sensoren sollen dieselbe Variable schreiben | jedem Sensor eine eigene Variable geben |
 | SPS-Variable „…“ lässt sich nicht beschreiben | Ein Sensor soll zum Beispiel in eine Konstante schreiben | andere Variable wählen |

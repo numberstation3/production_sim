@@ -479,6 +479,12 @@ export class Viewport {
     this.dirty = true;
   }
 
+  /** Where the user looks from, as the frame of a camera: Z is the viewing direction, Y points down. */
+  eye(): Matrix4 {
+    this.camera.updateMatrixWorld();
+    return this.camera.matrixWorld.clone().multiply(new Matrix4().makeRotationX(Math.PI));
+  }
+
   look(side: Side): void {
     const distance = this.camera.position.distanceTo(this.orbit.target);
     const direction = new Vector3(...SIDES[side]).normalize();
@@ -496,7 +502,7 @@ export class Viewport {
     places.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
     const corners = [-1, 1].flatMap((i) => [-1, 1].map((k) => [(i * sizeX) / 2, (k * sizeY) / 2]));
     const bodies = [...this.items.values()]
-      .filter((i) => (i.obj.geometry || i.obj.magazine) && i.root.visible)
+      .filter((i) => (i.obj.geometry || i.obj.magazine) && !i.obj.camera && i.root.visible)
       .map((i) => this.bounds([i.obj.id]));
     let second: { at: Vector3; on: number } | null = null; // flat, but inside something like a frame or a housing
     for (const [dx, dy] of places) {
@@ -514,6 +520,12 @@ export class Viewport {
       second ??= place;
     }
     return second ?? this.surfaceAt(x0, y0);
+  }
+
+  /** Middle of the upper side of an object. */
+  topOf(id: number): Vector3 | null {
+    const box = this.bounds([id]);
+    return box.isEmpty() ? null : box.getCenter(new Vector3()).setZ(box.max.z);
   }
 
   /** Show everything if this new object is not completely in the picture. */

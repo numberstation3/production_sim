@@ -19,14 +19,16 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
+import { field } from "../camera";
 import { poseToMatrix } from "../math";
-import type { Face, Geometry, Magazine, Obj, Sensor } from "../types";
+import type { Camera, Face, Geometry, Magazine, Obj, Sensor } from "../types";
 import { facesOf, loadAsset, loadedAsset } from "./assets";
 
 export type Look = "normal" | "selected" | "collision";
 
 export const ACCENT = "#0f8a8f";
 const DEFAULT = "#b9c1c9";
+const CASE = "#3b4148"; // housing of a sensor or a camera
 
 // ------------------------------------------------------------------ materials
 
@@ -88,7 +90,12 @@ export function setDetect(body: Object3D, on: boolean): void {
 
 /** The key changes when the body has to be built again. */
 export const bodyKey = (o: Obj) =>
-  JSON.stringify([o.geometry, o.sensor && [o.sensor.type, o.sensor.length, o.sensor.size, o.sensor.removes], o.magazine]);
+  JSON.stringify([
+    o.geometry,
+    o.sensor && [o.sensor.type, o.sensor.length, o.sensor.size, o.sensor.removes],
+    o.camera && field(o.camera),
+    o.magazine,
+  ]);
 
 /** Free the memory on the graphics card. The triangles of a file stay, all its copies share them. */
 export function disposeBody(body: Object3D): void {
@@ -102,6 +109,7 @@ export function buildBody(o: Obj, changed: () => void): Object3D {
   const group = new Group();
   if (o.geometry) group.add(geometryBody(o.geometry, changed));
   if (o.sensor) group.add(sensorBody(o.sensor));
+  if (o.camera) group.add(cameraBody(o.camera, o.geometry === null));
   if (o.magazine) group.add(magazineBody(o.magazine));
   if (!group.children.length) group.add(frameBody());
   return group;
@@ -220,7 +228,7 @@ function sensorBody(s: Sensor): Object3D {
     light(beam(0.9), 0.75);
     group.add(new Mesh(beam(8), HIDDEN));
     const housing = new Mesh(new BoxGeometry(16, 18, 30).translate(-8, 0, 0));
-    housing.userData.color = "#3b4148";
+    housing.userData.color = CASE;
     group.add(housing);
     light(new SphereGeometry(3, 12, 8).translate(-8, 0, 15), 1);
     return group;
@@ -233,6 +241,44 @@ function sensorBody(s: Sensor): Object3D {
   lines.userData.edge = true;
   lines.raycast = () => {};
   group.add(box, lines);
+  return group;
+}
+
+/** What a camera sees up to its working distance. Without a body of its own it gets a housing behind the origin. */
+function cameraBody(c: Camera, housing: boolean): Object3D {
+  const group = new Group();
+  const add = (geometry: BufferGeometry, color: string) => {
+    const mesh = new Mesh(geometry);
+    mesh.castShadow = true;
+    mesh.userData.color = color;
+    group.add(mesh);
+  };
+  if (housing) {
+    add(new BoxGeometry(29, 29, 42).translate(0, 0, -51), CASE);
+    add(new CylinderGeometry(14, 14, 30, 32).rotateX(Math.PI / 2).translate(0, 0, -15), "#1d2126");
+    add(new BoxGeometry(9, 2, 26).translate(0, -15.5, -51), ACCENT); // on its upper side, Y points down
+  }
+  const { x, y } = field(c);
+  const z = c.distance;
+  const corners = [x[0], y[0], x[1], y[0], x[1], y[1], x[0], y[1]] as number[];
+  const points: number[] = [];
+  const line = (...ends: number[]) => points.push(...ends);
+  for (let k = 0; k < 8; k += 2) {
+    const [a, b] = [corners[k] as number, corners[k + 1] as number];
+    line(0, 0, 0, a, b, z);
+    line(a, b, z, corners[(k + 2) % 8] as number, corners[(k + 3) % 8] as number, z);
+  }
+  // a small roof over the upper side of the picture
+  const [middle, size] = [(x[0] + x[1]) / 2, (x[1] - x[0]) * 0.06];
+  const [low, high] = [y[0] - 0.4 * size, y[0] - 1.5 * size];
+  line(middle - size, low, z, middle, high, z);
+  line(middle, high, z, middle + size, low, z);
+  line(middle + size, low, z, middle - size, low, z);
+  const geometry = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(points, 3));
+  const lines = new LineSegments(geometry);
+  lines.userData.edge = true;
+  lines.raycast = () => {};
+  group.add(lines);
   return group;
 }
 

@@ -5,8 +5,9 @@ import time
 import pytest
 from helpers import box, lin, obj
 
-from prodsim.engine import HEAD, Engine
+from prodsim.engine import Engine
 from prodsim.model import Magazine, Scene, Sensor
+from prodsim.motion import decode
 
 
 @pytest.fixture
@@ -59,6 +60,15 @@ def test_every_recording_begins_with_a_complete_frame(engine, frames):
         frames.clear()
         engine.recording = True
         wait(lambda: frames, 0.5)
-        _, key, count, _, _ = HEAD.unpack_from(frames[0])
+        _, key, _, records = decode(frames[0])
         engine.recording = False
-        assert (key, count) == (1, 2)
+        assert key and len(records) == 2
+
+
+def test_fresh_frame_shows_what_was_changed_before(engine):
+    """A picture of a camera must not be older than its request."""
+    engine.load(Scene(objects=[obj(1, axis=lin(), geometry=box()), obj(2)]))
+    for k in range(1, 20):
+        engine.set_axis(1, float(k))
+        _, key, request, records = decode(engine.fresh_frame(k))
+        assert (key, request, len(records), records["pos"][0][0]) == (True, k, 2, k)

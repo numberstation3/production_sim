@@ -18,6 +18,7 @@ from .model import Geometry, Scene, Sensor
 
 TOLERANCE = 0.3  # mm
 BEAM_RADIUS = 0.5  # mm
+BESIDE = np.array([0.0123, 0.0071, 0.0])  # mm, away from edges that cross the middle of a face
 
 
 @dataclass(slots=True)
@@ -28,6 +29,7 @@ class Shape:
     offset: frames.Mat  # FCL solids have their origin in the centre
     center: np.ndarray  # box around it
     half: np.ndarray
+    faces: np.ndarray | None = None  # corners of all triangles, FCL knows a mesh as a hollow skin
 
 
 def _box(size: tuple[float, float, float], offset: frames.Mat, shrink: float) -> Shape:
@@ -61,7 +63,21 @@ def _mesh(v: np.ndarray, t: np.ndarray, shrink: float) -> Shape | None:
     model.addSubModel(v, t)
     model.endModel()
     lo, hi = v.min(axis=0), v.max(axis=0)
-    return Shape(model, np.eye(4), (lo + hi) / 2, (hi - lo) / 2)
+    return Shape(model, np.eye(4), (lo + hi) / 2, (hi - lo) / 2, v[t])
+
+
+def _within(faces: np.ndarray) -> bool:
+    """Whether the origin lies in a body: up and down, faces close it off equally often.
+
+    faces: corners of the triangles above and below, seen from outside counterclockwise
+    """
+    x, y, z = np.moveaxis(faces, 2, 0)
+    turn = x * np.roll(y, -1, 1) - y * np.roll(x, -1, 1)  # on which side each edge passes the origin
+    side = np.where((turn > 0).all(1), 1, np.where((turn < 0).all(1), -1, 0))  # 1 = outside is up
+    turn, z, side = turn[side != 0], z[side != 0], side[side != 0]
+    height = (np.roll(turn, -1, 1) * z).sum(1) / turn.sum(1)
+    above, below = side[height > 0].sum(), -side[height < 0].sum()
+    return bool(above == below != 0)
 
 
 class Shapes:
@@ -107,6 +123,7 @@ class ContactWorld:
         self.objects: list[fcl.CollisionObject] = []
         self.row: dict[int, int] = {}
         offsets, centers, halves = [], [], []
+        self.faces: list[np.ndarray | None] = []
         self.sensors: dict[int, Sensor] = {}
         for o in scene.objects:
             shape = _sensor_shape(o.sensor) if o.sensor else shapes.get(o.geometry) if o.geometry else None
@@ -120,6 +137,7 @@ class ContactWorld:
             offsets.append(shape.offset)
             centers.append(shape.center)
             halves.append(shape.half)
+            self.faces.append(shape.faces)
         n = len(self.ids)
         self.offset = offsets
         self.center = np.array(centers).reshape(n, 3)
@@ -163,12 +181,27 @@ class ContactWorld:
     def _hit(self, a: int, b: int) -> bool:
         return fcl.collide(self.objects[a], self.objects[b], self._request, fcl.CollisionResult()) > 0
 
+    def _filled(self, k: int, b: int) -> bool:
+        """Whether sensor k lies completely in the material of mesh b, away from all its faces."""
+        faces = self.faces[b]
+        if faces is None or (self.lo[k] < self.lo[b]).any() or (self.hi[k] > self.hi[b]).any():
+            return False
+        middle = (self.lo[k] + self.hi[k]) / 2 + BESIDE
+        needle = fcl.Box(1e-3, 1e-3, 2 * (self.hi[b, 2] - self.lo[b, 2]))
+        contacts = fcl.CollisionResult()
+        many = fcl.CollisionRequest(num_max_contacts=10_000, enable_contact=True)
+        fcl.collide(self.objects[b], fcl.CollisionObject(needle, fcl.Transform(middle)), many, contacts)
+        m = self.objects[b].getTransform()
+        found = faces[list({c.b1 for c in contacts.contacts})]
+        return _within(found @ m.getRotation().T + m.getTranslation() - middle)
+
     def touched_by_sensor(self, i: int, exclude: set[int]) -> list[int]:
         """Objects in the beam or zone, the nearest one first."""
         k = self.row[i]
         near = self._near(k)
         near[[self.row[s] for s in self.sensors]] = False
-        hits = [j for j in np.flatnonzero(near) if self.ids[j] not in exclude and self._hit(k, j)]
+        near[[self.row[j] for j in exclude if j in self.row]] = False
+        hits = [j for j in np.flatnonzero(near) if self._hit(k, j) or self._filled(k, j)]
         m = self.objects[k].getTransform()
         start = m.getTranslation()
         if self.sensors[i].type == "beam":  # distance along the beam, Z of the cylinder

@@ -6,19 +6,22 @@ origin in the middle of their lower side.
 
 from __future__ import annotations
 
-import shutil
-from collections.abc import Callable
+import math
+from collections.abc import Callable, Sequence
+from typing import ClassVar
 
-from .. import demo, frames
+from .. import frames
 from .. import solids as so
-from ..editor import Editor
-from ..model import AxisLink, Geometry, Magazine, Mount, Obj, Pose, Scene, Sensor
+from ..fakeplc import NcAxis
+from ..model import Magazine, Mount, Pose, Scene, Sensor
 from ..project import Project, Workspace
+from . import build
+from .build import Builder
+from .program import CYCLE, HOME, Problem, Program, Task, find, profile, smooth
 
 NAME = "Demo-Zelle"
-HOME = (0.0, 0.0, 90.0, 0.0, 90.0, 0.0)  # robot, gripper downwards
-AXES = [f"Roboter A{k}" for k in range(1, 7)]  # names of the NC axes
-SHUTTLE = "Linearachse"
+SHUTTLE = "Linearachse"  # NC axis
+SHUTTLE_SPEED, SHUTTLE_ACC = 900.0, 4000.0  # mm/s, mm/s²
 GRIPPER = "MAIN.fGripper"  # opening in mm
 BARRIER = "MAIN.bLightBarrier"
 OPENING = 72.0  # mm between the open fingers
@@ -119,54 +122,21 @@ def tunnel() -> Bodies:
 
 
 def create(workspace: Workspace) -> Project:
-    project = workspace.create(NAME)
-    try:
-        _build(project)
-        _step_files(project)
-    except BaseException:
-        shutil.rmtree(project.folder)  # nothing is better than half a project
-        raise
-    return project
+    return build.create(workspace, NAME, "montage", _build)
 
 
-def _build(project: Project) -> None:
-    """Every step uses the same functions as the browser."""
-    ed = Editor(project)
+def _build(b: Builder) -> None:
+    table = b.ed.insert_template("table", {"x": 1500, "y": 1000, "height": 800})
+    mcs, flange = b.robot(table, Pose(y=130, u=-90))
+    # the PLC gives the width between the fingers, each finger moves half of it
+    fingers = {"opening": OPENING, "stroke": 16, "speed": 160}
+    b.gripper(flange, fingers, GRIPPER, scale=-0.5, offset=OPENING / 2)
 
-    def body(key: str, bodies: Bodies) -> Geometry:
-        asset = project.assets.add(so.asset(key, [(key, bodies)]), f"demo_{key}")
-        return Geometry(type="mesh", asset=asset, node=1)
-
-    def add(**fields) -> int:
-        def action(scene: Scene) -> int:
-            scene.objects.append(Obj(id=scene.next_id, **fields))
-            scene.next_id += 1
-            return scene.next_id - 1
-
-        return ed.change(action)
-
-    def nc(name: str) -> dict:
-        return {"link": AxisLink(source="nc", name=name).model_dump()}
-
-    table = ed.insert_template("table", {"x": 1500, "y": 1000, "height": 800})
-
-    robot = ed.insert_template("robot", {}, table, Pose(y=130, u=-90))
-    ids = ed.scene.get(robot).template.ids
-    mcs, joints = ids[1], ids[2:]
-    for joint, name, q in zip(joints, AXES, HOME, strict=True):
-        ed.patch(joint, {"axis": {"value": q, **nc(name)}})
-
-    grip = ed.insert_template("gripper", {"opening": OPENING, "stroke": 16, "speed": 160}, joints[-1], Pose())
-    for finger in ed.scene.get(grip).template.ids[1:3]:
-        # the PLC gives the width between the fingers, each finger moves half of it
-        link = AxisLink(source="plc", name=GRIPPER).model_dump()
-        ed.patch(finger, {"axis": {"scale": -0.5, "offset": OPENING / 2, "link": link}})
-
-    linear = ed.insert_template("linear", {"stroke": STROKE}, table, Pose(x=-60, y=-270))
-    carriage = ed.scene.get(linear).template.ids[1]
-    ed.patch(carriage, {"axis": nc(SHUTTLE)})
-    nest = body("carrier", carrier())
-    add(name="Werkstückträger", parent=carriage, ref=mcs, pose=Pose(z=12), geometry=nest)
+    linear = b.ed.insert_template("linear", {"stroke": STROKE}, table, Pose(x=-60, y=-270))
+    carriage = b.ed.scene.get(linear).template.ids[1]
+    b.ed.patch(carriage, {"axis": build.nc(SHUTTLE)})
+    nest = b.body("carrier", carrier())
+    b.add(name="Werkstückträger", parent=carriage, ref=mcs, pose=Pose(z=12), geometry=nest)
 
     def magazine(part: str, look: Callable[[], Bodies], size, n, pitch, at, pins=False) -> None:
         key = look.__name__
@@ -177,23 +147,23 @@ def _build(project: Project) -> None:
             to, z = MOUNTS[part]
             mount = Mount(to=to, pose=Pose(z=z))
         m = Magazine(nx=nx, ny=ny, dx=dx, dy=dy, dz=0, pool=nx * ny + 2, delay=1.0, part_type=part)
-        m.geometry, m.mount, m.part_pose = body(key, look()), mount, Pose(z=5.0 if pins else 0.0)
-        plate = body(f"tray_{key}", tray(size, n, pitch, pins))
-        add(name=f"Tray {part}", parent=table, ref=mcs, pose=Pose(x=x, y=y, z=8), geometry=plate, magazine=m)
+        m.geometry, m.mount, m.part_pose = b.body(key, look()), mount, Pose(z=5.0 if pins else 0.0)
+        plate = b.body(f"tray_{key}", tray(size, n, pitch, pins))
+        b.add(
+            name=f"Tray {part}", parent=table, ref=mcs, pose=Pose(x=x, y=y, z=8), geometry=plate, magazine=m
+        )
 
     magazine(HOUSING, housing, (100, 64), (2, 2), (112, 92), (-420, 205))
     magazine(LID, lid, (100, 64), (2, 2), (112, 92), (-420, -20))
     magazine(HOLDER, holder, (84, 44), (2, 3), (96, 76), (400, 255))
     magazine(BOARD, board, (80, 46), (2, 3), (92, 78), (400, 10), pins=True)
 
-    add(name="Ausgang", parent=table, pose=Pose(x=540, y=-270), geometry=body("tunnel", tunnel()))
+    b.add(name="Ausgang", parent=table, pose=Pose(x=540, y=-270), geometry=b.body("tunnel", tunnel()))
     barrier = Sensor(type="beam", length=176, symbol=BARRIER)
-    add(name="Lichtschranke", parent=table, pose=Pose(x=452, y=-358, z=108, u=90), sensor=barrier)
+    b.add(name="Lichtschranke", parent=table, pose=Pose(x=452, y=-358, z=108, u=90), sensor=barrier)
     sink = Sensor(type="zone", size=(20, 80, 50), types=[HOUSING], removes=True)
-    add(name="Teilesenke", parent=table, pose=Pose(x=585, y=-270, z=118), sensor=sink)
-
-    ed.patch_scene({"ads": {"enabled": True, "ip": demo.IP}})
-    ed.change(lambda scene: setattr(scene, "demo", True))
+    b.add(name="Teilesenke", parent=table, pose=Pose(x=585, y=-270, z=118), sensor=sink)
+    _step_files(b.project)
 
 
 def _step_files(project: Project) -> None:
@@ -204,3 +174,82 @@ def _step_files(project: Project) -> None:
     device = [(name, bodies, frames.translation([0, 0, z])) for name, (bodies, z) in parts.items()]
     so.write_step(folder / "Geraet.step", "Gerät", device)
     so.write_step(folder / "Deckel.step", LID, device[-1:])
+
+
+# ---------------------------------------------------------------------- sequence
+
+GRIP = {  # height of the gripper centre above the origin of a part and width of the part
+    HOUSING: (10.0, 64.0),
+    HOLDER: (16.0, 44.0),
+    BOARD: (5.0, 46.0),
+    LID: (10.0, 64.0),
+}
+
+
+class Assembly(Program):
+    """Robot and linear axis run side by side."""
+
+    FINGERS, OPEN = GRIPPER, OPENING
+    SYMBOLS: ClassVar = {GRIPPER: "LREAL", BARRIER: "BOOL", "MAIN.nProducts": "INT"}
+
+    def __init__(self, scene: Callable[[], Scene]):
+        super().__init__(scene)
+        self.nc.axes.append(NcAxis(7, SHUTTLE))
+        self.shuttle = 0.0
+
+    def _look_up(self, scene: Scene) -> None:
+        super()._look_up(scene)
+        self.carrier = find(scene, "Werkstückträger").id
+        self.trays = {part: find(scene, f"Tray {part}").id for part in GRIP}
+
+    def _sequences(self) -> list[Task]:
+        self.free = self.done = False
+        return [self._robot(), self._shuttle()]
+
+    def _positions(self) -> Sequence[float]:
+        return [*self.q, self.shuttle]
+
+    def _robot(self) -> Task:
+        yield from self._joint_move(HOME)
+        while True:
+            self.plc.ctrl.bCycle = True
+            housing = yield from self._pick(HOUSING)
+            self.plc.ctrl.bCycle = False
+            yield from self._wait(lambda: self.free)  # the carrier is empty and in its place
+            yield from self._place(housing, HOUSING, self.carrier, 0.0)
+            parts = {HOUSING: housing}
+            for kind, (to, z) in MOUNTS.items():
+                parts[kind] = yield from self._pick(kind)
+                yield from self._place(parts[kind], kind, parts[to], z)
+            self.free, self.done = False, True
+            self.plc["MAIN.nProducts"] += 1
+
+    def _pick(self, kind: str) -> Task:
+        """Take the next part of this kind, the result is its number."""
+        tray, (height, width) = self.trays[kind], GRIP[kind]
+        yield from self._wait(lambda: self._state(tray, "nObject") > 0)
+        part = int(self._state(tray, "nObject"))
+        yield from self._take(part, height, width)
+        return part
+
+    def _place(self, part: int, kind: str, on: int, z: float) -> Task:
+        yield from self._put(part, GRIP[kind][0], on, (0, 0, z))
+        if kind in MOUNTS and not self._state(part, "bMountOk"):
+            raise Problem(f"{kind} sitzt nicht richtig: {self._state(part, 'fMountDev'):.2f} mm daneben")
+
+    def _shuttle(self) -> Task:
+        yield from self._shuttle_to(0.0)
+        while True:
+            self.free = True
+            yield from self._wait(lambda: self.done)
+            self.done = False
+            yield from self._shuttle_to(STROKE)
+            yield from self._wait(lambda: self._state(self.carrier, "nCount") == 0)  # until the sink has it
+            yield from self._shuttle_to(0.0)
+
+    def _shuttle_to(self, target: float) -> Task:
+        start, way = self.shuttle, target - self.shuttle
+        steps = max(math.ceil(profile(abs(way), SHUTTLE_SPEED, SHUTTLE_ACC) / CYCLE), 1)
+        for k in range(1, steps + 1):
+            self.shuttle = start + smooth(k / steps) * way
+            yield

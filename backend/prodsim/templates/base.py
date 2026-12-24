@@ -12,7 +12,7 @@ from ..cad import Asset
 from ..model import Geometry, Model, Obj
 
 GENERATED = "*"  # stands for the asset of the template until it is stored
-LAST = ("height", "stand", "body")  # these parameters stand at the end of the form
+LAST = ("height", "stand", "body")  # these parameters of a kinematic stand at the end of the form
 
 
 @dataclass
@@ -49,6 +49,7 @@ class Template:
 
     def _problem(self, error: Any) -> str:
         limits = {"gt": "größer als", "ge": "mindestens", "lt": "kleiner als", "le": "höchstens"}
+        limits["multiple_of"] = "ein Vielfaches von"
         name = str(error["loc"][0])
         field = self.params.model_fields.get(name)
         title = f"„{field.title}“" if field else name
@@ -66,9 +67,9 @@ class Template:
                 | {"hint": f.get("description", ""), "unit": f.get("unit", ""), "symbol": f.get("symbol", "")}
                 | {"extra": f.get("extra", False) or f["type"] == "boolean"}
                 | {"min": f.get("minimum", f.get("exclusiveMinimum"))}
-                | {"max": f.get("maximum", f.get("exclusiveMaximum"))}
+                | {"max": f.get("maximum", f.get("exclusiveMaximum")), "step": f.get("multipleOf")}
             )
-        order = {name: k for k, name in enumerate(LAST)}
+        order = {name: k for k, name in enumerate(LAST)} if self.tc_type else {}
         return sorted(result, key=lambda f: (f["extra"], order.get(f["name"], -1)))
 
 

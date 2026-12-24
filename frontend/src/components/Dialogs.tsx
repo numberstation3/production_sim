@@ -49,18 +49,27 @@ function Modal(p: { title: string; icon?: IconName; children: ReactNode; footer?
 
 // ------------------------------------------------------------------ projects
 
+const DEMOS = [
+  { kind: "montage", name: "Demo-Zelle", text: "Roboter und Linearachse bauen ein kleines Gerät zusammen." },
+  {
+    kind: "umsetzen",
+    name: "Links nach rechts",
+    text: "Ein Roboter setzt sechs Teile um. Zwei Kameras sehen zu, eine fest und eine am Greifer.",
+  },
+];
+
 function Projects() {
   const current = useStore((s) => s.project);
   const { projects, folder } = useLoaded(api.projects, { projects: [], folder: "" }, [current]);
   const [name, setName] = useState("");
   const [copyOf, setCopyOf] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  /** All of these open a project, the dialog closes when it worked. */
-  const open = async (action: Promise<unknown>) => {
-    setBusy(true);
+  /** All of these open a project, the dialog closes when it worked. what: the example, it takes longer. */
+  const open = async (action: Promise<unknown>, what = "") => {
+    setBusy(what);
     if ((await run(action)) !== undefined) close();
-    setBusy(false);
+    setBusy(null);
   };
   const submit = () => {
     if (name.trim()) open(copyOf ? api.copyProject(copyOf, name) : api.createProject(name));
@@ -68,7 +77,7 @@ function Projects() {
 
   return (
     <Modal title="Projekte" icon="folder">
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy !== null}>
         {projects.length > 0 && (
           <ul className="projects">
             {projects.map((p) => (
@@ -123,17 +132,25 @@ function Projects() {
             </Button>
           )}
         </form>
-        <div className="offer">
-          <div>
-            <strong>Demo-Zelle</strong>
-            <p className="hint">
-              Roboter und Linearachse bauen ein kleines Gerät zusammen. Eine nachgebildete Steuerung fährt den Ablauf,
-              TwinCAT ist dafür nicht nötig.
-            </p>
-          </div>
-          <Button icon="play" look={projects.length ? undefined : "primary"} onClick={() => open(api.createDemo())}>
-            {busy ? "Wird geladen …" : "Demo öffnen"}
-          </Button>
+        <div className="offers">
+          <h3>Beispiele</h3>
+          <p className="hint">Eine nachgebildete Steuerung fährt den Ablauf, TwinCAT ist dafür nicht nötig.</p>
+          {DEMOS.map(({ kind, name, text }) => (
+            <div className="offer" key={kind}>
+              <div>
+                <strong>{name}</strong>
+                <p className="hint">{text}</p>
+              </div>
+              <Button
+                icon="play"
+                look={projects.length ? undefined : "primary"}
+                title={`Beispiel „${name}“ öffnen und starten`}
+                onClick={() => open(api.openDemo(kind), kind)}
+              >
+                {busy === kind ? "Wird geladen …" : "Starten"}
+              </Button>
+            </div>
+          ))}
         </div>
       </fieldset>
       {folder && <p className="hint">Änderungen werden sofort gespeichert, in {folder}</p>}

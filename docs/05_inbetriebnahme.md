@@ -15,7 +15,7 @@ Die Inbetriebnahme läuft in Stufen, jede setzt die vorherige voraus. So ist bei
 | 2 | Verbindung zu TwinCAT | die ADS-Route antwortet |
 | 3 | NC-Achsen | jede Achse im Browser dort steht, wo sie in der NC steht |
 | 4 | SPS-Bausteine | die SPS ein Teil anhängen kann |
-| 5 | Demo-Programm (empfohlen) | die Demo-Zelle mit TwinCAT läuft |
+| 5 | Beispielprogramme (empfohlen) | ein Beispiel mit TwinCAT läuft |
 | 6 | Kinematische Transformation (nur bei Bedarf) | TwinCAT und Simulator dieselbe Flanschlage rechnen |
 | 7 | Eigene Zelle | der Ablauf ohne Kollision durchläuft |
 | 8 | Abnahme | die Liste in Stufe 8 abgehakt ist |
@@ -31,7 +31,7 @@ Die Inbetriebnahme läuft in Stufen, jede setzt die vorherige voraus. So ist bei
 | Simulator | Linux, uv, Node.js ab 22.12, siehe [`00_getting_started.md`](00_getting_started.md) §4 | 1 | `./start.sh --help` zeigt die Hilfe |
 | TwinCAT | TwinCAT 3.1 mit Kernel- oder Usermode-Runtime. Die Usermode-Runtime gibt es ab Build 4026 | 2 | Runtime im Run-Modus |
 | TwinCAT | NC PTP | 3 | In XAE lässt sich unter **MOTION** eine NC-Konfiguration anlegen |
-| TwinCAT | SPS mit `Tc2_Standard`, für die Demo auch `Tc2_MC2` | 4 | Leeres SPS-Projekt läuft |
+| TwinCAT | SPS mit `Tc2_Standard`, für die Beispiele auch `Tc2_MC2` | 4 | Leeres SPS-Projekt läuft |
 | TwinCAT | TF5400 Advanced Motion Pack mit TF5111 oder TF5112. TF5113 liefert Beckhoff nur auf Anfrage | 6 | Der Typ lässt sich im Kinematik-Kanal einfügen |
 
 Für Versuche genügen die 7-Tage-Testlizenzen (**SYSTEM → License**).
@@ -224,9 +224,13 @@ Diese Fälle kommen im Betrieb vor. Es lohnt sich, sie einmal gesehen zu haben:
 
 ---
 
-## Stufe 5: Demo-Programm
+## Stufe 5: Beispielprogramme
 
-Diese Stufe prüft alles Bisherige zusammen, mit einem Ablauf, der im Simulator schon läuft. Die Anleitung steht in [`04_sps.md`](04_sps.md) §9: sieben NC-Achsen anlegen, `plc/Sim` und `plc/Demo` übernehmen, im Verbindungsfenster der Demo-Zelle die Adresse des TwinCAT-Rechners eintragen.
+Diese Stufe prüft alles Bisherige zusammen, mit Abläufen, die im Simulator schon laufen.
+
+**Zuerst „Links nach rechts“.** Es braucht nur sechs NC-Achsen und hat eine einzige Schrittkette. Anleitung und Prüfungen stehen in [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md) §3.
+
+**Danach bei Bedarf die Demo-Zelle.** Roboter und Linearachse arbeiten gleichzeitig, dazu kommen Magazine und eine Teilesenke. Die Anleitung steht in [`04_sps.md`](04_sps.md) §9: eine siebte NC-Achse anlegen, `plc/LinksRechts` durch `plc/Demo` ersetzen und danach die Verknüpfungen der Achsen prüfen, im Verbindungsfenster der Demo-Zelle die Adresse des TwinCAT-Rechners eintragen.
 
 | Nr | Prüfung | Erwartung |
 |---|---|---|
@@ -336,6 +340,7 @@ Danach MCS-Offset und Werkzeug eintragen und im Simulator den passenden Bezug w�
 | 8 | `E_SimObj.TcDUT` holen und in das SPS-Projekt übernehmen | [`04_sps.md`](04_sps.md) §8 |
 | 9 | Ablauf schrittweise ergänzen: erst fahren, dann greifen, dann montieren | [`04_sps.md`](04_sps.md) §4 |
 | 10 | Kollisionen durchsehen, gewollte Berührungen erlauben | [`02_bedienung.md`](02_bedienung.md) §10 |
+| 11 | Bei Bedarf Kameras aufstellen und mit der Bildverarbeitung verbinden | [`08_kameras.md`](08_kameras.md) |
 
 Alles, was es nur im Simulator gibt (`F_SimAttach`, `stPose` aus `GVL_Sim`), am besten in eigene Bausteine legen. Dann läuft das übrige Programm später unverändert an der Anlage.
 
@@ -364,13 +369,14 @@ Alles, was es nur im Simulator gibt (`F_SimAttach`, `stPose` aus `GVL_Sim`), am 
 |---|---|---|
 | Route | Genügt in der Usermode-Runtime der Eintrag in XAE, oder ist `StaticRoutes.xml` nötig? | [`03_ads.md`](03_ads.md) §2.2 |
 | Usermode-Runtime | Sind für NC-Achsen die Pakete `TwinCAT.XARUM.…` nötig, wenn TF5400 V4 installiert ist? Läuft TF5113 dort? | §0.1 |
-| SPS-Bausteine | Übersetzen sie in TwinCAT ohne Fehler und Warnungen? | `plc/Sim`, `plc/Demo` |
+| SPS-Bausteine | Übersetzen sie in TwinCAT ohne Fehler und Warnungen? | `plc/Sim`, `plc/Robot`, `plc/LinksRechts`, `plc/Demo` |
 | NC-Port 501 | Beantwortet er Sammelanfragen? Wenn nicht, fragt der Simulator jede Achse einzeln, das dauert länger | `Target.sum_read` in `backend/prodsim/ads.py` |
 | SPS-Port 851 | Liefert er Größe und Lage von `GVL_Sim.aObj[1]`, und nimmt er einzelne Bereiche eines Feldes über ein Handle an? | `PlcPart` in `backend/prodsim/ads.py` |
 | Sensorvariablen | Der Simulator schreibt beim Verbinden einmal den vorhandenen Wert zurück, um Konstanten zu erkennen. Lehnt TwinCAT das bei einer Konstante wirklich ab? | `_writable` in `backend/prodsim/ads.py` |
 | Zeitverhalten | Wie lange dauert der Datenaustausch über das Netz der VM? Reichen 10 ms? | Verbindungsfenster, Zeile unter den Schritten |
 | Online-Change | Bleibt die Unterbrechung unter 0,5 s? | `FB_SimLink`, Zeit in `tonStill` |
 | Kinematiken | Stimmen die Annahmen? | [`07_kinematiken.md`](07_kinematiken.md) §4 |
+| Kameras | Liest HALCON den Videostrom über GStreamer? Nimmt TwinCAT Vision die abgelegten BMP-Dateien? | [`08_kameras.md`](08_kameras.md) §4 |
 | `FB_KinCalcTrafo` | In welcher Reihenfolge stehen die Winkel in `stAxesPosOut`? Das Handbuch nennt sie nicht | §6.2 |
 
 ## Quellen

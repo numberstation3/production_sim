@@ -31,6 +31,8 @@ Es gibt zwei Wege durch das Programm:
 
 Beide sind getrennt: Die Simulation ändert nie das Projekt, und der Editor bewegt nie eine Achse.
 
+Virtuelle Kameras hängen an `server.py` wie ein weiterer Browser, laufen aber in einem eigenen Prozess (§10).
+
 ## 2. Module
 
 ### Backend, `backend/prodsim/`
@@ -39,7 +41,8 @@ Beide sind getrennt: Die Simulation ändert nie das Projekt, und der Editor bewe
 |---|---|---|
 | `__main__.py` | Kommandozeile, Start | `main` |
 | `server.py` | HTTP und WebSocket, verbindet alles | `Simulator`, `Clients`, `create_app` |
-| `engine.py` | Takt: lesen, rechnen, schreiben | `Engine`, `frame`, `state_for_plc` |
+| `engine.py` | Takt: lesen, rechnen, schreiben | `Engine`, `state_for_plc` |
+| `motion.py` | Bewegung für Browser, Kameras und Aufzeichnung verpacken und lesen | `frame`, `Motion`, `HEAD`, `RECORD` |
 | `sim.py` | Laufzeit: Achsen, Verkettung, Magazine, Sensoren, Montageprüfung | `Sim`, `State`, `Command`, `Event` |
 | `mechanism.py` | Geschlossene Kinematiken in einer Szene finden und stellen | `Mechanism`, `mechanisms` |
 | `contact.py` | Kollisionen und Sensorstrahlen | `ContactWorld`, `Shapes` |
@@ -53,7 +56,8 @@ Beide sind getrennt: Die Simulation ändert nie das Projekt, und der Editor bewe
 | `recorder.py` | Aufzeichnung und Auswertung | `Recorder`, `analyse` |
 | `frames.py` | Rechnen mit Lagen (4×4-Matrizen) | `pose_to_mat`, `mat_to_pose`, `inv` |
 | `fakeplc.py` | Nachgebildete TwinCAT-Laufzeit auf Protokollebene | `Runtime`, `Nc`, `Plc` |
-| `demo/` | Demo-Zelle und ihr Steuerungsprogramm | `cell.create`, `Program`, `StandIn` |
+| `camera/` | Virtuelle Kameras, siehe §10 | `CameraProcess`, `Station`, `Studio`, `Renderer` |
+| `demo/` | Die Beispiele: Aufbau, Ablauf und nachgebildete Steuerung | `DEMOS`, `StandIn`, `Program`, `Builder` |
 | `templates/` | Alle Vorlagen, siehe §8 | `TEMPLATES`, `machine` |
 
 ### Oberfläche, `frontend/src/`
@@ -66,6 +70,7 @@ Beide sind getrennt: Die Simulation ändert nie das Projekt, und der Editor bewe
 | `api.ts` | Alle REST-Aufrufe |
 | `actions.ts` | Aktionen aus mehreren Schritten, zum Beispiel einfügen und zeigen |
 | `math.ts` | Lagen, gleiche Rechenregel wie `frames.py` |
+| `camera.ts` | Umrechnung zwischen Datenblatt und Kameramatrix |
 | `viewport/Viewport.ts` | 3D-Ansicht: zeichnen, auswählen, ziehen |
 | `viewport/bodies.ts`, `assets.ts`, `ground.ts` | Körper, CAD-Dateien, Boden |
 | `components/` | Bedienflächen: `Topbar`, `Tree`, `Inspector`, `Dialogs`, `Timeline`, … |
@@ -73,7 +78,7 @@ Beide sind getrennt: Die Simulation ändert nie das Projekt, und der Editor bewe
 
 ### SPS, `plc/`
 
-`Sim/` enthält die Schnittstelle und die Bausteine für jedes Projekt, `Demo/` das Programm zur Demo-Zelle. Beschrieben in [`04_sps.md`](04_sps.md).
+`Sim/` enthält die Schnittstelle und die Bausteine für jedes Projekt, `Demo/` und `LinksRechts/` die Programme der beiden Beispiele, `Robot/` den Roboterbaustein für beide. Beschrieben in [`04_sps.md`](04_sps.md).
 
 ## 3. Threads
 
@@ -82,9 +87,12 @@ Beide sind getrennt: Die Simulation ändert nie das Projekt, und der Editor bewe
 | Webserver | HTTP, WebSocket, alle 0,25 s der Status | auf Anfrage |
 | `simulation` | `Engine._run`: der Rechenzyklus | Zykluszeit des Projekts, voreingestellt 10 ms |
 | `ads` | `Link._work`: verbinden, Achsen und Variablen suchen | bei Änderung, sonst alle 2 s |
-| `demo` | `StandIn`: Programm der nachgebildeten Steuerung | 10 ms, nur in der Demo-Zelle |
+| `demo` | `StandIn`: Programm der nachgebildeten Steuerung | 10 ms, nur in den Beispielen |
 
-Der CAD-Import läuft in einem eigenen Prozess. Stürzt OpenCASCADE an einer kaputten Datei ab, läuft der Simulator weiter.
+Zwei Aufgaben laufen in eigenen Prozessen:
+
+- **CAD-Import:** Stürzt OpenCASCADE an einer kaputten Datei ab, läuft der Simulator weiter.
+- **Kameras:** Bilder zu berechnen stört den Rechenzyklus nicht. Der Prozess läuft nur, solange das Projekt eine Kamera hat. `CameraProcess` startet ihn und startet ihn neu, falls er abbricht.
 
 **Sperren:** Jeder Thread fasst fremde Daten nur mit der passenden Sperre an.
 
@@ -145,6 +153,7 @@ Die Schritte 5 bis 8 laufen nur im Live-Betrieb. Ein Fehler in einem Zyklus wird
 | `sensor` | einem Sensor oder einer Teilesenke |
 | `magazine` | einem Magazin. Seine Teile sind eigene Objekte mit `stock_of` |
 | `mount` | einem Teil mit Montageprüfung |
+| `camera` | einer Kamera |
 | `template` | dem ersten Objekt einer Vorlage. Es merkt sich Art, Maße und Nummern der übrigen |
 
 Eine neue Fähigkeit ist deshalb ein weiteres Feld und keine neue Klasse.
@@ -191,6 +200,18 @@ Eine neue Fähigkeit ist deshalb ein weiteres Feld und keine neue Klasse.
 
 Ein Magazin hat also keine unendlichen Teile, sondern einen festen Vorrat, der im Kreis läuft. Fehler steckten hier vor allem an den Übergängen: Teil noch nicht weg, Befehl noch da. Deshalb prüft `test_sim.py` sie einzeln.
 
+### Ein Programm holt ein Kamerabild
+
+| Nr | Wo | Was passiert |
+|---|---|---|
+| 1 | `Station._http` | Anfrage `image.png` am Port der Kamera |
+| 2 | `Studio.fresh` | Der Prozess der Kameras schickt `expose` über den WebSocket an den Simulator |
+| 3 | `Engine.fresh_frame` | Wartet auf einen Zyklus, der nach der Anfrage beginnt, und antwortet mit allen Lagen. Deshalb zeigt das Bild sicher, was vorher geschehen ist |
+| 4 | `Renderer.picture` | Die Grafikkarte zeichnet die Zelle aus Sicht der Kamera |
+| 5 | `Studio.still` | Verpackt das Bild als PNG, die `Station` schickt es zurück |
+
+Für den Videostrom entfallen die Schritte 2 und 3: Er zeigt die Lagen, die ohnehin alle 20 ms kommen.
+
 ## 7. Eine Änderung am Aufbau
 
 Beispiel: Der Benutzer zieht einen Tisch um 100 mm.
@@ -200,7 +221,7 @@ Beispiel: Der Benutzer zieht einen Tisch um 100 mm.
 | 1 | `Viewport.drag` | Während des Ziehens rechnet der Browser selbst (`layoutNow`), der Server erfährt nichts |
 | 2 | `Viewport.drop` → `api.patch` | Beim Loslassen: `PATCH /api/objects/1` mit der neuen Lage |
 | 3 | `Simulator.edit` | Lehnt ab, wenn der Live-Betrieb an ist |
-| 4 | `Editor.change` | Kopie der Szene, Änderung daran, dann `_stock` (Teile der Magazine), `_drive` (geschlossene Kinematiken) und `check` (Regeln). Schlägt etwas fehl, bleibt alles beim Alten |
+| 4 | `Editor.change` | Kopie der Szene, Änderung daran, dann `_stock` (Teile der Magazine), `_drive` (geschlossene Kinematiken), `_ports` (Ports neuer Kameras) und `check` (Regeln). Schlägt etwas fehl, bleibt alles beim Alten |
 | 5 | `Project.save` | Erst in eine neue Datei, dann umbenennen. Ein Absturz hinterlässt nie ein halbes Projekt |
 | 6 | `Engine.load` → `Link.load` | Die Laufzeit beginnt neu. Achsen und Variablen werden nur gesucht, wenn sich Verknüpfungen geändert haben |
 | 7 | `scene_message` | Alle Browser bekommen die neue Szene |
@@ -255,17 +276,31 @@ Ein Projekt speichert nur Art und Maße. `mechanisms` baut die Kinematik daraus 
 
 `PlcPart.write` merkt sich, was zuletzt geschrieben wurde, und schickt nur Unterschiede.
 
-**Fehler bleiben klein:** Passt der Aufbau von `GVL_Sim` nicht zum Simulator (`PlcPart.outdated`), laufen NC-Achsen und einzelne Variablen weiter. Eine Sensorvariable wird beim Suchen einmal mit ihrem eigenen Wert beschrieben. Lehnt die SPS das ab, betrifft es nur diesen Sensor. Reißt eine Verbindung gleich nach dem Aufbau wieder ab, wartet der Thread zwei Sekunden bis zum nächsten Versuch.
+**Fehler bleiben klein:** Passt der Aufbau von `GVL_Sim` nicht zum Simulator (`PlcPart.outdated`), laufen NC-Achsen und einzelne Variablen weiter. Eine Sensorvariable wird beim Suchen einmal mit ihrem eigenen Wert beschrieben. Lehnt die SPS das ab, betrifft es nur diesen Sensor. Zählt in der SPS `nLifeCount` schon weiter, bevor der Simulator zum ersten Mal schreibt, ist dort ein anderer am Werk (`PlcPart.occupied`), und dieser liest nur mit. Reißt eine Verbindung gleich nach dem Aufbau wieder ab, wartet der Thread zwei Sekunden bis zum nächsten Versuch.
 
 **`fakeplc.py`** ist die Gegenseite: ein TCP-Server, der dieselben Anfragen beantwortet wie TwinCAT. Demo und Tests laufen dadurch durch denselben Code wie der echte Betrieb.
 
-## 10. Kollisionen, CAD, Aufzeichnung
+## 10. Kollisionen, CAD, Aufzeichnung, Kameras
 
-**`contact.py`:** Zuerst werden umschließende Quader verglichen, das kostet fast nichts. Nur bei Paaren, die sich nahe sind, prüft FCL die echten Oberflächen. Jeder Körper ist dafür um 0,3 mm kleiner, damit Berühren erlaubt ist. Gleiche Teile teilen sich eine Form.
+**`contact.py`:** Zuerst werden umschließende Quader verglichen, das kostet fast nichts. Nur bei Paaren, die sich nahe sind, prüft FCL die echten Oberflächen. Jeder Körper ist dafür um 0,3 mm kleiner, damit Berühren erlaubt ist. Liegt ein Sensor ganz im Inneren eines Körpers, berührt er keine Oberfläche. Das erkennt `_filled` an den Flächen darüber und darunter. Gleiche Teile teilen sich eine Form.
 
 **`cad.py`:** OpenCASCADE liest die STEP-Datei samt Baugruppen, Namen und Farben und vernetzt sie. Daraus entstehen zwei Dateien: `<id>.glb` für 3D-Ansicht und Kollision, `<id>.json` mit Baum und anklickbaren Flächen. Die `id` ist aus dem Inhalt gebildet, dieselbe Datei wird also nur einmal gespeichert.
 
 **`recorder.py`:** Schreibt genau die Bilder mit, die auch der Browser bekommt, dazu jede Sekunde ein vollständiges. Das erste ist immer vollständig. Beim Beenden berechnet `analyse` die Zeiten für das Diagramm.
+
+**`camera/`:** Der Prozess meldet sich beim Simulator an wie ein Browser. Szene und Bewegung kommen über den WebSocket, die Körper über REST.
+
+| Modul | Aufgabe |
+|---|---|
+| `process.py` | Läuft noch im Simulator: startet den Prozess und sieht nach ihm |
+| `__main__.py` | Anmeldung beim Simulator, je Kamera eine `Station` |
+| `station.py` | Die Kamera im Netz: HTTP und RTSP auf einem Port. Alle Zuschauer teilen sich ein Bild |
+| `studio.py` | Kennt Szene und Bewegung, lässt zeichnen und verpackt die Bilder |
+| `render.py` | Zeichnet mit OpenGL, ohne Fenster |
+| `lens.py` | Kameramodell: von Punkten zu Pixeln und zurück |
+| `rtp.py` | Verpackt JPEG-Bilder für RTSP (RFC 2435) |
+
+`Renderer` zeichnet ein Bild in vier Schritten: ein winziges, das nur sagt, welcher Teil der Zelle zu sehen ist, die Schatten in diesem Teil, die Zelle wie mit einer Lochkamera, und zuletzt den Sensor mit Verzeichnung, Helligkeit und Rauschen.
 
 ## 11. Schnittstellen
 
@@ -273,12 +308,14 @@ Ein Projekt speichert nur Art und Maße. `mechanisms` baut die Kinematik daraus 
 
 | Richtung | Nachricht | Inhalt |
 |---|---|---|
-| → Browser | Bild (binär) | Kopf 16 Byte, je Objekt 48 Byte: Nummer, Zustandsbits, Elternobjekt, Fehler, Lage, Drehung, Achsstellung. Aufbau in `engine.py`, `HEAD` und `RECORD` |
+| → Browser | Bild (binär) | Kopf 16 Byte, je Objekt 48 Byte: Nummer, Zustandsbits, Elternobjekt, Fehler, Lage, Drehung, Achsstellung. Aufbau in `motion.py`, `HEAD` und `RECORD` |
 | → Browser | `scene` | Projekt und ganzer Aufbau, nach jeder Änderung |
 | → Browser | `status` | Live-Betrieb, Zykluszeit, die vier Verbindungsschritte, die letzte Unterbrechung, Rohwerte der Achsen |
 | → Browser | `events` | Anhängen, Kollision, Sensor, … |
 | ⇄ | `jog` | Schieber einer geschlossenen Kinematik: Achswerte hin, Lagen zurück. Gespeichert wird dabei nichts |
 | → Server | `axis`, `attach` | Achse von Hand bewegen, Teil von Hand anhängen |
+| ⇄ | `expose` | Nur von den Kameras: Die Antwort ist ein vollständiges Bild aus einem Zyklus nach der Anfrage |
+| → Server | `cameras` | Nur von den Kameras: Bilder je Sekunde und Fehler jeder Kamera |
 
 Kommt ein Browser nicht mit, werden alte Bilder verworfen und durch ein vollständiges ersetzt.
 
@@ -286,7 +323,7 @@ Kommt ein Browser nicht mit, werden alte Bilder verworfen und durch ein vollstä
 
 | Bereich | Adressen |
 |---|---|
-| Projekte | `projects`, `projects/{name}/open`, `projects/{name}/copy`, `demo` |
+| Projekte | `projects`, `projects/{name}/open`, `projects/{name}/copy`, `demo/{kind}` |
 | Vorlagen | `templates`, `templates/{kind}/sketch` |
 | Objekte | `objects`, `objects/template`, `objects/asset`, `objects/{id}`, dazu `…/duplicate`, `…/split`, `…/origin`, `…/template`, `…/pose` |
 | Szene | `scene`, `undo`, `redo` |
@@ -387,7 +424,10 @@ Alle allgemeinen Prüfungen gelten für neue Typen von selbst, zum Beispiel ob G
 | Genauigkeit der Kollisionsprüfung | `TOLERANCE` in `contact.py` | `test_contact.py` |
 | Bildrate, Verzögerung im Browser | `FRAME_TIME` in `engine.py`, `DELAY` in `motion.ts` | |
 | Texte der Oberfläche | `components/`, Meldungen des Servers in `editor.py`, `ads.py` und `project.py` | |
-| Demo-Zelle | `demo/cell.py`, Ablauf in `demo/program.py` und `plc/Demo` | `test_demo.py`, `test_plc.py` |
+| Ein Beispiel ändern | Aufbau und nachgebildeter Ablauf in `demo/cell.py` oder `demo/transfer.py`, SPS-Programm in `plc/Demo` oder `plc/LinksRechts` | `test_demo.py`, `test_plc.py` |
+| Neues Beispiel | Modul in `demo/` wie `transfer.py`, Eintrag in `DEMOS`, Angebot in `Dialogs.tsx`, Ordner in `FOLDERS` von `test_plc.py` | `test_demo.py`, `test_plc.py` |
+| Neue Eigenschaft der Kamera | `Camera` in `model.py`, Wirkung in `camera/render.py`, Eingabe in `CameraSection.tsx` und `types.ts` | `test_camera.py` |
+| Licht und Güte der Kamerabilder | `SUN`, `SAMPLES`, `SHADOW` und das Programm `_LIGHT` in `camera/render.py` | `test_camera.py` |
 
 ## 14. Entwickeln und testen
 
@@ -411,8 +451,9 @@ npm run dev                            # Oberfläche mit sofortiger Aktualisieru
 | `test_engine.py` | Takt und Aufzeichnung |
 | `test_kinematics.py`, `test_mechanism.py` | Kinematiken: Gleichungen aus dem Handbuch, dazu allgemeine Regeln für jeden Typ |
 | `test_editor.py`, `test_cad.py`, `test_server.py` | Aufbau, Import, Webserver |
-| `test_ads.py`, `test_demo.py` | Verbindung und Demo gegen `fakeplc.py`, über echtes TCP |
-| `test_plc.py` | Dateien in `plc/`: Format, Speicherlayout, Funktionen und Demo-Programm. Ausgeführt von einem kleinen ST-Interpreter in `tests/st.py` |
+| `test_ads.py`, `test_demo.py` | Verbindung und Beispiele gegen `fakeplc.py`, über echtes TCP |
+| `test_camera.py` | Kameras: Abbildung, Schatten, HTTP, RTSP und der ganze Prozess. Braucht OpenGL, eine Grafikkarte ist nicht nötig |
+| `test_plc.py` | Dateien in `plc/`: Format, Speicherlayout, Funktionen und beide Beispielprogramme. Ausgeführt von einem kleinen ST-Interpreter in `tests/st.py` |
 | `test_docs.py` | Verweise, Tabellen und Beispiele in dieser Dokumentation |
 
 Im Code sind Namen und Kommentare englisch, Texte für den Benutzer deutsch. SPS-Variablen tragen die üblichen Präfixe (`b`, `n`, `f`, `st`, …).
@@ -425,3 +466,4 @@ Im Code sind Namen und Kommentare englisch, Texte für den Benutzer deutsch. SPS
 4. `ads.py`, zuerst `Link.read`, dann `NcPart` und `PlcPart`.
 5. `server.py`, Klasse `Simulator`, und `Editor.change` in `editor.py`.
 6. In der Oberfläche `store.ts`, `motion.ts`, dann `Viewport.ts`.
+7. Für die Kameras `camera/station.py`, `studio.py`, dann `render.py`.

@@ -25,8 +25,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import demo, plcif
 from .ads import LinkError
-from .demo import cell
-from .demo.program import StandIn
+from .camera.process import CameraProcess
+from .demo.stand_in import DEMOS, StandIn
 from .editor import Editor
 from .engine import Engine
 from .model import WORLD, Model, Pose, Scene
@@ -59,11 +59,11 @@ class Clients:
             queue.append(data)
             ready.set()
 
-    def answer(self, ws: WebSocket, message: dict[str, Any]) -> None:
+    def answer(self, ws: WebSocket, message: bytes | dict[str, Any]) -> None:
         """Send to one browser only. Called from its own task."""
         if ws in self._queues:
             queue, ready = self._queues[ws]
-            queue.append(json.dumps(message, ensure_ascii=False))
+            queue.append(message if isinstance(message, bytes) else json.dumps(message, ensure_ascii=False))
             ready.set()
 
     async def serve(
@@ -98,14 +98,15 @@ class Clients:
 class Simulator:
     """The open project with its editor, the engine and the browsers."""
 
-    def __init__(self, workspace: Workspace):
-        self.workspace = workspace
+    def __init__(self, workspace: Workspace, cameras: CameraProcess | None = None):
+        self.workspace, self.cameras = workspace, cameras
         self.lock = RLock()  # for the editor and the open project
         self.clients = Clients()
         self.editor: Editor | None = None
         self.recorder: Recorder | None = None
         self.engine = Engine(self._frame, self._events)
-        self.stand_in: StandIn | None = None  # answers instead of TwinCAT in the demo project
+        self.stand_in: StandIn | None = None  # answers instead of TwinCAT in the demo projects
+        self._demo = ""  # which demo it plays
         self._note = ""
         self._last_status = ""
 
@@ -149,6 +150,8 @@ class Simulator:
             "work": round(engine.work * 1000, 1),
             "note": self.stand_in.note if self.stand_in else self._note,
             "plc": engine.plc_seen,
+            "cameras": self.cameras.states if self.cameras else {},
+            "camera_note": self.cameras.note if self.cameras else "",
             "ads": {
                 "online": link.online,
                 "steps": [asdict(s) for s in link.steps],
@@ -158,6 +161,12 @@ class Simulator:
                 "raw": {i: round(v, 4) for i, v in engine.raw.items()},
             },
         }
+
+    def watch(self) -> None:
+        """Look after the cameras and send the status if something has changed."""
+        if self.cameras is not None:
+            self.cameras.watch()
+        self.send_status()
 
     def send_status(self) -> None:
         """Send the status if something has changed; the times alone do not count."""
@@ -178,9 +187,15 @@ class Simulator:
             result = action(ed)
             self._start_stand_in(ed.scene)
             self.engine.load(ed.scene)
-            self.clients.send(self.scene_message())
-            self.clients.send(self.engine.key_frame())
+            self._show(ed.scene)
         return result
+
+    def _show(self, scene: Scene) -> None:
+        """Send a new scene to everyone, the cameras count as browsers."""
+        if self.cameras is not None:
+            self.cameras.need(any(o.camera for o in scene.objects))
+        self.clients.send(self.scene_message())
+        self.clients.send(self.engine.key_frame())
 
     def patch_scene(self, changes: dict[str, Any]) -> None:
         """Settings of the project. The collision check can be changed in live mode, too."""
@@ -194,23 +209,27 @@ class Simulator:
             self.clients.send(self.scene_message())
 
     def _start_stand_in(self, scene: Scene) -> None:
-        """The demo project brings its own controller, as long as the address is not changed."""
-        wanted = scene.demo and scene.ads.enabled and scene.ads.ip.strip() == demo.IP
+        """A demo project brings its own controller, as long as the address is not changed."""
+        local = scene.ads.enabled and scene.ads.ip.strip() == demo.IP
+        wanted = scene.demo if local and scene.demo in DEMOS else ""
         self._note = ""
-        if not wanted and self.stand_in is not None:
+        if self.stand_in is not None and wanted != self._demo:
             self.stand_in.close()
             self.stand_in = None
-        elif wanted and self.stand_in is None:
+        if wanted and self.stand_in is None:
             try:
-                self.stand_in = StandIn(lambda: self.open_editor().scene)
+                self.stand_in = StandIn(DEMOS[wanted].program(lambda: self.open_editor().scene))
+                self._demo = wanted
             except OSError as e:
                 log.warning("stand-in for TwinCAT: %s", e)
                 self._note = "Die Demo-Steuerung kann nicht starten, der ADS-Port 48898 ist schon belegt"
 
-    def open_demo(self) -> None:
-        if cell.NAME not in self.workspace.projects():
-            cell.create(self.workspace)
-        self.open(cell.NAME)
+    def open_demo(self, kind: str) -> None:
+        """Open one of the demo projects and start it. The first time it has to be made."""
+        chosen = DEMOS[kind]
+        if chosen.name not in self.workspace.projects():
+            chosen.create(self.workspace)
+        self.open(chosen.name)
         self.set_live(True)
 
     def open_editor(self) -> Editor:
@@ -226,8 +245,7 @@ class Simulator:
             self.editor = editor
             self._start_stand_in(editor.scene)
             self.engine.load(editor.scene, project.assets)
-            self.clients.send(self.scene_message())
-            self.clients.send(self.engine.key_frame())
+            self._show(editor.scene)
 
     def set_live(self, live: bool) -> None:
         with self.lock:
@@ -262,8 +280,8 @@ class Simulator:
         self.send_status()
         return recorder.name
 
-    def command(self, message: dict[str, Any]) -> dict[str, Any] | None:
-        """Fast commands from the browser over the WebSocket, with an answer for this browser."""
+    def command(self, message: dict[str, Any]) -> bytes | dict[str, Any] | None:
+        """Fast commands from a browser or the cameras over the WebSocket, with an answer for this one."""
         match message:
             case {"type": "axis", "id": int(oid), "q": int() | float() as q}:
                 self.engine.set_axis(oid, float(q))
@@ -271,6 +289,10 @@ class Simulator:
                 self.engine.attach(oid, to)
             case {"type": "jog", "n": int(n), "values": dict(values)}:
                 return self.jog(n, values)
+            case {"type": "expose", "n": int(n)}:
+                return self.engine.fresh_frame(n)
+            case {"type": "cameras", "states": dict(states)} if self.cameras is not None:
+                self.cameras.report(states)
         return None
 
     def jog(self, n: int, values: dict[str, float]) -> dict[str, Any]:
@@ -284,6 +306,8 @@ class Simulator:
 
     def close(self) -> None:
         self.stop_recording()
+        if self.cameras is not None:
+            self.cameras.close()
         self.engine.close()
         if self.stand_in is not None:
             self.stand_in.close()
@@ -316,22 +340,26 @@ class NameRequest(Model):
 
 
 def create_app(
-    workspace: Workspace, project: str | None = None, only_local: bool = True, show_demo: bool = False
+    workspace: Workspace,
+    project: str | None = None,
+    only_local: bool = True,
+    show_demo: str | None = None,
+    cameras: CameraProcess | None = None,
 ) -> FastAPI:
-    sim = Simulator(workspace)
+    sim = Simulator(workspace, cameras)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         sim.clients.loop = asyncio.get_running_loop()
         if show_demo:
-            await run_in_threadpool(sim.open_demo)
+            await run_in_threadpool(sim.open_demo, show_demo)
         elif project is not None:
             await run_in_threadpool(sim.open, project)
 
         async def status() -> None:
             while True:
                 await asyncio.sleep(STATUS_TIME)
-                sim.send_status()
+                sim.watch()
 
         task = asyncio.create_task(status())
         yield
@@ -377,9 +405,9 @@ def create_app(
     def copy_project(name: str, r: NameRequest) -> None:
         sim.open(workspace.copy(name, r.name).name)
 
-    @app.post("/api/demo")
-    def open_demo() -> None:
-        sim.open_demo()
+    @app.post("/api/demo/{kind}")
+    def open_demo(kind: str) -> None:
+        sim.open_demo(kind)
 
     @app.get("/api/templates")
     def templates() -> list[dict[str, Any]]:
@@ -551,7 +579,8 @@ def create_app(
         sender = asyncio.create_task(sim.clients.serve(ws, first, sim.engine.key_frame))
         try:
             while True:
-                answer = sim.command(json.loads(await ws.receive_text()))
+                message = json.loads(await ws.receive_text())
+                answer = await run_in_threadpool(sim.command, message)
                 if answer is not None:
                     sim.clients.answer(ws, answer)
         except (WebSocketDisconnect, RuntimeError):

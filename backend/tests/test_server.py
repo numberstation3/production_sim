@@ -3,15 +3,14 @@
 import json
 import time
 
-import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from test_ads import wait
 from test_cad import binary_stl, cube_triangles
 
 from prodsim import ads
-from prodsim.engine import ATTACHED, DETECT, EXISTS, HEAD, MOUNT_OK, RECORD
 from prodsim.fakeplc import Nc, NcAxis, Plc, Runtime
+from prodsim.motion import ATTACHED, DETECT, EXISTS, MOUNT_OK, decode
 from prodsim.project import Workspace
 from prodsim.recorder import read_frames
 from prodsim.server import create_app
@@ -30,11 +29,10 @@ class Browser:
     def receive(self):
         m = self.ws.receive()
         if m.get("bytes"):
-            _, key, count, _, self.time = HEAD.unpack_from(m["bytes"])
+            self.time, key, _, records = decode(m["bytes"])
             if key:
                 self.objects = {}
-            for r in np.frombuffer(m["bytes"], RECORD, count, HEAD.size):
-                self.objects[int(r["id"])] = r
+            self.objects |= {int(r["id"]): r for r in records}
         else:
             data = json.loads(m["text"])
             self.messages[data["type"]] = data
@@ -358,3 +356,14 @@ def test_settings_in_live_mode(client):
 
 def test_recording_needs_the_live_mode(client):
     assert client.post("/api/recording", json={"on": True}).status_code == 400
+
+
+def test_camera_asks_for_the_present_state(client, browser):
+    template(client, "box")
+    browser.ws.send_json({"type": "expose", "n": 7})
+    while True:
+        m = browser.ws.receive()
+        if m.get("bytes") and decode(m["bytes"])[2]:
+            _, key, request, records = decode(m["bytes"])
+            assert (key, request, len(records)) == (True, 7, 1)
+            break

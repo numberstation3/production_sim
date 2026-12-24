@@ -1,12 +1,12 @@
 """Data model of a project. Everything in the scene is an object with a number.
 
 The number is also the index in the PLC (GVL_Sim.aObj[n]). What an object can do
-depends on its optional parts: geometry, axis, sensor, magazine, mount.
+depends on its optional parts: geometry, axis, sensor, camera, magazine, mount.
 """
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -97,6 +97,30 @@ class Sensor(Model):
     invert: bool = False  # the additional symbol is TRUE while nothing is detected
 
 
+class Camera(Model):
+    """Camera for image processing. The frame of the object is the optical one, as in OpenCV and HALCON:
+
+    the origin is the projection centre, Z points in the viewing direction, X to the right and Y down
+    in the picture. So the pose of the object is the extrinsic part.
+    """
+
+    width: Annotated[int, Field(ge=64, le=5120, multiple_of=8)] = 1440  # px
+    height: Annotated[int, Field(ge=64, le=5120, multiple_of=8)] = 1080
+    pixel: Positive = 3.45  # size of a pixel in um, only converts the focal length between px and mm
+    fx: Positive = 2318.84  # focal length in px
+    fy: Positive = 2318.84
+    cx: float = 719.5  # principal point in px, 0 is the middle of the first pixel
+    cy: float = 539.5
+    distortion: tuple[float, float, float, float, float] = (0.0, 0.0, 0.0, 0.0, 0.0)  # k1, k2, p1, p2, k3
+    mono: bool = False
+    fps: Annotated[float, Field(ge=0.1, le=60)] = 20.0
+    exposure: Annotated[float, Field(ge=0.01, le=100)] = 1.0  # brightness
+    light: Annotated[float, Field(ge=0, le=100)] = 0.0  # ring light, 1 = like the sun at the working distance
+    noise: Annotated[float, Field(ge=0, le=100)] = 0.0  # standard deviation in grey levels
+    distance: Positive = 500.0  # working distance in mm
+    port: Annotated[int, Field(ge=0, le=65535)] = 0  # for HTTP and RTSP, the editor replaces 0 by a free one
+
+
 class Mount(Model):
     """Nominal place of a part in the product."""
 
@@ -158,6 +182,7 @@ class Obj(Model):
     geometry: Geometry | None = None
     axis: Axis | None = None
     sensor: Sensor | None = None
+    camera: Camera | None = None
     magazine: Magazine | None = None
     mount: Mount | None = None
     template: TemplateUse | None = None
@@ -187,7 +212,12 @@ class Scene(Model):
     # part types that may touch each other
     collision_ignore: list[tuple[str, str]] = []
     ads: AdsConfig = AdsConfig()
-    demo: bool = False  # at 127.0.0.1 the stand-in of prodsim/demo answers instead of TwinCAT
+    demo: str = ""  # program in demo/stand_in.py that answers at 127.0.0.1 instead of TwinCAT
+
+    @field_validator("demo", mode="before")
+    @classmethod
+    def _first_demo(cls, v: Any) -> Any:
+        return "montage" if v is True else v  # from the time when there was only one
 
     def get(self, oid: int) -> Obj:
         for o in self.objects:

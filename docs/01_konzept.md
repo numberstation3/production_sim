@@ -9,6 +9,7 @@ Die Produktion kleiner Elektronikgeräte soll sich vor dem Aufbau der Anlage dur
 | Kinematik: Aus Achswerten wird die Lage aller Körper | Bahnplanung und Rücktransformation. Beides ist Sache der NC |
 | Verkettung: Angehängte Teile bewegen sich mit | Physik. Teile fallen nicht und verrutschen nicht |
 | Sensoren, Kollisionen, Montageprüfung, Taktzeit | Nachbildung einer herstellerspezifischen Robotersteuerung |
+| Kamerabilder für die Bildverarbeitung | Bildverarbeitung |
 
 ## 2. Datenfluss
 
@@ -24,7 +25,7 @@ Die Produktion kleiner Elektronikgeräte soll sich vor dem Aufbau der Anlage dur
               ADS (TCP 48898)
 ```
 
-Der Browser zeigt nur an. Die Simulation läuft auch ohne ihn weiter, und mehrere Browser können gleichzeitig zusehen.
+Der Browser zeigt nur an. Die Simulation läuft auch ohne ihn weiter, und mehrere Browser können gleichzeitig zusehen. Virtuelle Kameras sehen auf demselben Weg zu wie ein Browser und geben ihr Bild an die Bildverarbeitung weiter, siehe [`08_kameras.md`](08_kameras.md).
 
 ## 3. Ein Rechenzyklus
 
@@ -60,6 +61,9 @@ Das Backend in Python rechnet und spricht mit TwinCAT, die Oberfläche in TypeSc
 | **Alle Typen der TwinCAT Kinematic Transformation** als Vorlage, mit denselben Maßen, Nullstellungen und Drehrichtungen | Dieselben Zahlen gelten in TwinCAT und im Simulator. Was er nicht kennt, lässt sich ergänzen |
 | Geschlossene Kinematiken (Delta, Hexapod, …) werden **vorwärts gerechnet**, von den Motoren zum Flansch | Nur die Achswerte kommen aus der NC. Die Rückrechnung bleibt bei TwinCAT, sonst würde sich der Simulator selbst bestätigen |
 | Ein Projekt speichert von einer Kinematik nur **Typ und Maße** | Sie wird bei jedem Laden neu gebaut. Eine Korrektur am Typ wirkt damit auch in vorhandenen Projekten |
+| **Jede Kamera ist ein Gerät im Netz**, mit HTTP und RTSP auf einem Port | Jedes Bildverarbeitungsprogramm kann sie lesen, ohne etwas vom Simulator zu wissen. Später tritt die echte Kamera an ihre Stelle |
+| **Die Kamera ist ein Objekt**, ihr Koordinatensystem das der Optik | Befestigen, bewegen und in der SPS ablesen geht wie bei jedem Objekt. Ihre Lage sind die extrinsischen Parameter |
+| Kamerabilder rechnet ein **eigener Prozess** und nicht der Browser | Der Rechenzyklus wird nicht gestört, die Größe des Fensters spielt keine Rolle, und es geht auch ohne offenen Browser |
 | **Python** im Backend | OpenCASCADE für STEP, FCL für Kollisionen und pyads für ADS sind dort verfügbar |
 | **Nachgebildete Steuerung auf Protokollebene** (AMS/TCP) | Demo und Tests laufen durch denselben ADS-Code wie der Betrieb mit TwinCAT |
 
@@ -68,6 +72,7 @@ Das Backend in Python rechnet und spricht mit TwinCAT, die Oberfläche in TypeSc
 - **Kein Echtzeitsystem.** Der Zyklus schwankt um einige Millisekunden. Gemessene Taktzeiten sind auf etwa zwei Zyklen genau (20 ms), Bahnen auf den Weg, den das Teil in einem Zyklus zurücklegt.
 - **Geschlossene Kinematiken nur als Vorlage.** Jedes Objekt hat genau ein übergeordnetes. Eine Kette, die sich schließt, lässt sich deshalb nicht aus einzelnen Achsen zusammenstecken. Eigene Typen kommen mit wenigen Zeilen Python dazu ([`06_programmaufbau.md`](06_programmaufbau.md) §12).
 - **Kollisionen** werden zwischen Oberflächen geprüft. Ein Teil, das vollständig in einem anderen steckt, ohne es zu berühren, fällt nicht auf.
+- **Kamerabilder** sind geometrisch genau, aber einfacher als Fotos: matte Flächen, einfaches Licht, alles scharf ([`08_kameras.md`](08_kameras.md) §10).
 - Die SPS sieht höchstens `MAX_OBJ` Objekte (500, einstellbar).
 
 ## 7. Ideen für später

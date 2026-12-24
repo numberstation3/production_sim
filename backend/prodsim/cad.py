@@ -96,12 +96,18 @@ class Asset:
 
     @staticmethod
     def load(folder: Path, asset_id: str) -> Asset:
-        info = json.loads((folder / f"{asset_id}.json").read_text("utf-8"))
+        glb, info = ((folder / f"{asset_id}.{kind}").read_bytes() for kind in ("glb", "json"))
+        return Asset.read(glb, info)
+
+    @staticmethod
+    def read(glb: bytes, tree: bytes, looks: bool = False) -> Asset:
+        """The two files of an asset. looks: also normals and colours, only pictures need them."""
+        info = json.loads(tree)
         nodes = [
             Node(n["name"], n["parent"], np.array(n["mat"], float).reshape(4, 4), n["mesh"], n["body"])
             for n in info["nodes"]
         ]
-        meshes = read_glb((folder / f"{asset_id}.glb").read_bytes())
+        meshes = read_glb(glb, looks)
         for m, faces in zip(meshes, info["faces"], strict=True):
             m.faces = faces
         return Asset(info["name"], nodes, meshes)
@@ -485,24 +491,27 @@ def write_glb(asset: Asset) -> bytes:
     return b"".join([head, json_head, text, body_head, body])
 
 
-def read_glb(data: bytes) -> list[Mesh]:
-    """Meshes of a file written by write_glb (positions and triangles only)."""
+def read_glb(data: bytes, looks: bool = False) -> list[Mesh]:
+    """Meshes of a file written by write_glb, without edges. looks: with normals and colours."""
     length = struct.unpack_from("<I", data, 12)[0]
     gltf = json.loads(data[20 : 20 + length])
     body = 20 + length + 8
 
-    def array(i: int) -> np.ndarray:
+    def array(i: int, kind: str, columns: int) -> np.ndarray:
         a = gltf["accessors"][i]
         start = body + gltf["bufferViews"][a["bufferView"]]["byteOffset"]
-        if a["type"] == "SCALAR":
-            return np.frombuffer(data, "<u4", a["count"], start).reshape(-1, 3)
-        return np.frombuffer(data, "<f4", a["count"] * 3, start).reshape(-1, 3)
+        count = a["count"] * (1 if a["type"] == "SCALAR" else columns)
+        return np.frombuffer(data, kind, count, start).reshape(-1, columns)
 
-    none = np.zeros((0, 3), np.float32)
-    return [
-        Mesh(array(p["attributes"]["POSITION"]), none, none, array(p["indices"]))
-        for p in (m["primitives"][0] for m in gltf["meshes"])
-    ]
+    def mesh(primitive: dict) -> Mesh:
+        a = primitive["attributes"]
+        normals = colors = np.zeros((0, 3), np.float32)
+        if looks:
+            normals = array(a["NORMAL"], "<f4", 3)
+            colors = (array(a["COLOR_0"], "<u2", 4)[:, :3] / 65535).astype(np.float32)
+        return Mesh(array(a["POSITION"], "<f4", 3), normals, colors, array(primitive["indices"], "<u4", 3))
+
+    return [mesh(m["primitives"][0]) for m in gltf["meshes"]]
 
 
 if __name__ == "__main__":  # import in an own process, see project.py

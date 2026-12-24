@@ -109,7 +109,7 @@ function carries(id: number, own: number[], children: Map<number, Obj[]>): boole
 function Row({ o, depth, children }: { o: Obj; depth: number; children: Map<number, Obj[]> }) {
   const selected = useStore((s) => s.selection === o.id);
   const holdsSelection = useStore((s) => s.selection !== null && isInside(s.scene.objects, s.selection, o.id));
-  const linkError = useStore((s) => s.status.ads.errors[o.id]);
+  const ownError = useStore((s) => s.status.ads.errors[o.id] ?? (s.status.cameras[o.id]?.error || undefined));
   const templates = useStore((s) => s.templates);
   const isPart = useIsPart(o.id);
   const moving = useMoving();
@@ -123,7 +123,7 @@ function Row({ o, depth, children }: { o: Obj; depth: number; children: Map<numb
   const [icon, word] = kindOf(o, templates);
   const state = moving ? shownMotion().states.get(o.id) : undefined;
   const flags = state?.flags ?? 0;
-  const error = linkError ?? (state?.error ? (ERRORS[state.error] ?? `Fehler ${state.error}`) : undefined);
+  const error = ownError ?? (state?.error ? (ERRORS[state.error] ?? `Fehler ${state.error}`) : undefined);
 
   return (
     <>

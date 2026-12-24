@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from pydantic import Field
 
 from .. import solids as so
-from ..model import Axis, Geometry, Magazine, Model, Obj, Pose, Sensor
+from ..model import Axis, Camera, Geometry, Magazine, Model, Obj, Pose, Sensor
 from .base import Built, node, number
 
 # ---------------------------------------------------------------------- linear axis
@@ -206,6 +207,11 @@ def table(p: TableParams) -> Built:
 # ---------------------------------------------------------------------- simple objects
 
 
+def _pixels(title: str, default: int) -> Any:
+    schema = {"unit": "px"}
+    return Field(default, title=title, ge=64, le=5120, multiple_of=8, json_schema_extra=schema)
+
+
 class BoxParams(Model):
     x: float = number("X", 100, gt=0)
     y: float = number("Y", 100, gt=0)
@@ -225,6 +231,14 @@ class ZoneParams(Model):
     x: float = number("X", 100, gt=0)
     y: float = number("Y", 100, gt=0)
     z: float = number("Z", 100, gt=0)
+
+
+class CameraParams(Model):
+    width: int = _pixels("Breite", 1440)
+    height: int = _pixels("Höhe", 1080)
+    pixel: float = number("Pixelgröße", 3.45, "aus dem Datenblatt der Kamera", "µm", gt=0)
+    focal: float = number("Brennweite", 8, "aus dem Datenblatt des Objektivs", gt=0)
+    distance: float = number("Arbeitsabstand", 500, "vom Objektiv zum Teil", gt=0)
 
 
 class MagazineParams(Model):
@@ -259,6 +273,23 @@ def zone(p: ZoneParams) -> Built:
 def sink(p: ZoneParams) -> Built:
     sensor = Sensor(type="zone", size=(p.x, p.y, p.z), removes=True)
     return Built([Obj(id=1, name="Teilesenke", sensor=sensor)])
+
+
+def camera(p: CameraParams) -> Built:
+    """Looks down from the working distance above the origin."""
+    f = round(p.focal / p.pixel * 1000, 3)
+    middle = {"cx": (p.width - 1) / 2, "cy": (p.height - 1) / 2}
+    size = {"width": p.width, "height": p.height, "pixel": p.pixel, "distance": p.distance}
+    return Built(
+        [
+            Obj(
+                id=1,
+                name="Kamera",
+                pose=Pose(z=p.distance, w=180),
+                camera=Camera(fx=f, fy=f, **middle, **size),
+            )
+        ]
+    )
 
 
 def magazine(p: MagazineParams) -> Built:

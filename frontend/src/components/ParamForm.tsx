@@ -39,6 +39,7 @@ function Param({ p, value, onChange }: { p: TemplateParam; value: number | boole
     );
   }
   // many names in TwinCAT already contain the letter from the sketch
+  const step = p.step ?? (p.type === "integer" ? 1 : 0);
   const symbol = p.symbol && !p.title.split(" ").includes(p.symbol) && <b>{p.symbol} </b>;
   return (
     <div className="param">
@@ -54,7 +55,8 @@ function Param({ p, value, onChange }: { p: TemplateParam; value: number | boole
         title={p.hint}
         min={p.min ?? undefined}
         max={p.max ?? undefined}
-        onChange={(v) => onChange(p.type === "integer" ? Math.round(v) : v)}
+        step={p.step ?? undefined}
+        onChange={(v) => onChange(step ? Math.round(v / step) * step : v)}
       />
       {p.hint && <small>{p.hint}</small>}
     </div>

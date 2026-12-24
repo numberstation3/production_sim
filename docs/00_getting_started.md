@@ -13,6 +13,7 @@ Vorausgesetzt werden Grundkenntnisse in TwinCAT 3 (NC-Achsen, SPS-Projekt, ADS-R
 - Jedes Objekt hat ein eigenes Koordinatensystem und eine Nummer. Es hängt an einem anderen Objekt oder an der Welt.
 - Jede simulierte Achse folgt einer **NC-Achse**. Der Simulator liest deren Position über ADS, dafür ist kein SPS-Code nötig.
 - Die **SPS** sieht jedes Objekt als `GVL_Sim.aObj[Nummer]`: Lage, Sensorzustand, Kollision. Mit `bAttach` und `AttachedTo` hängt sie ein Objekt an ein beliebiges anderes.
+- **Virtuelle Kameras** liefern ihr Livebild an ein Bildverarbeitungsprogramm.
 
 ## 2. Lesereihenfolge
 
@@ -20,26 +21,33 @@ Vorausgesetzt werden Grundkenntnisse in TwinCAT 3 (NC-Achsen, SPS-Projekt, ADS-R
 |---|---|---|---|
 | 1 | dieses Dokument | Überblick, erste Schritte | Pflicht |
 | 2 | [`05_inbetriebnahme.md`](05_inbetriebnahme.md) | in acht Stufen von der Demo zur eigenen Zelle mit TwinCAT | Pflicht, sobald TwinCAT dazukommt |
-| 3 | [`02_bedienung.md`](02_bedienung.md) | alle Funktionen der Oberfläche | beim Aufbau der ersten Zelle |
-| 4 | [`04_sps.md`](04_sps.md) | Teile anhängen, Sensoren und Magazine in der SPS | Pflicht für SPS-Programmierer |
-| 5 | [`07_kinematiken.md`](07_kinematiken.md) | Achsen, Nullstellung und Ursprung jedes Robotertyps | wenn eine Transformation verwendet wird |
-| 6 | [`03_ads.md`](03_ads.md) | Route, NC-Achsen verknüpfen, Fehlersuche | zum Nachschlagen |
-| 7 | [`01_konzept.md`](01_konzept.md) | Datenfluss, Entscheidungen, Grenzen | Hintergrund |
-| 8 | [`06_programmaufbau.md`](06_programmaufbau.md) | wie der Code aufgebaut ist und wo man etwas ändert | nur für Änderungen am Simulator |
+| 3 | [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md) | ein kleiner, vollständiger Ablauf mit SPS-Programm und zwei Kameras | als erster Versuch mit TwinCAT |
+| 4 | [`02_bedienung.md`](02_bedienung.md) | alle Funktionen der Oberfläche | beim Aufbau der ersten Zelle |
+| 5 | [`04_sps.md`](04_sps.md) | Teile anhängen, Sensoren und Magazine in der SPS | Pflicht für SPS-Programmierer |
+| 6 | [`07_kinematiken.md`](07_kinematiken.md) | Achsen, Nullstellung und Ursprung jedes Robotertyps | wenn eine Transformation verwendet wird |
+| 7 | [`08_kameras.md`](08_kameras.md) | Kameras einstellen, Bild abholen, Greifpunkt berechnen | wenn Bildverarbeitung getestet wird |
+| 8 | [`03_ads.md`](03_ads.md) | Route, NC-Achsen verknüpfen, Fehlersuche | zum Nachschlagen |
+| 9 | [`01_konzept.md`](01_konzept.md) | Datenfluss, Entscheidungen, Grenzen | Hintergrund |
+| 10 | [`06_programmaufbau.md`](06_programmaufbau.md) | wie der Code aufgebaut ist und wo man etwas ändert | nur für Änderungen am Simulator |
+| 11 | [`09_arbeitsprozess.md`](09_arbeitsprozess.md) | wie das Programm entstanden ist | wenn dich der Weg interessiert |
 
 ## 3. Was liegt wo
 
 ```
 production_sim/
 ├─ start.sh            startet den Simulator, baut bei Bedarf die Oberfläche
-├─ docs/               Dokumentation (00 … 07)
+├─ docs/               Dokumentation (00 … 10)
+├─ examples/           Beispiele für die Bildverarbeitung
 ├─ plc/
 │   ├─ Sim/            Bausteine für jedes SPS-Projekt: GVL_Sim, FB_SimLink, F_SimAttach, …
+│   ├─ Robot/          FB_DemoRobot: fährt den Roboter in beiden Beispielen
+│   ├─ LinksRechts/    Programm zum Beispiel „Links nach rechts“
 │   └─ Demo/           Programm zur Demo-Zelle
 ├─ backend/
 │   ├─ prodsim/        Simulation, ADS, Webserver
+│   │   ├─ camera/     virtuelle Kameras
 │   │   ├─ templates/  Vorlagen, darunter alle Kinematiken
-│   │   └─ demo/       Demo-Zelle und ihr nachgebildetes Steuerungsprogramm
+│   │   └─ demo/       beide Beispiele und ihre nachgebildete Steuerung
 │   └─ tests/
 ├─ frontend/src/       Oberfläche
 └─ projects/<Name>/    deine Zellen
@@ -54,6 +62,7 @@ production_sim/
 |---|---|
 | Simulator | Linux, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Node.js](https://nodejs.org/en/download) ab 22.12 |
 | Browser | Aktueller Firefox oder Chromium mit WebGL |
+| Kameras | OpenGL 3.3, auf einem Linux-Desktop schon vorhanden. Ohne Grafikkarte geht es auch, aber langsam |
 | Bewegung | TwinCAT 3 mit einer NC-Achse je simulierter Achse. Für Tests genügen Achsen ohne Hardware |
 | Ablauf | SPS-Projekt mit den Bausteinen aus `plc/Sim` |
 
@@ -76,6 +85,8 @@ Zum Ausprobieren:
 2. Eine Platine anklicken. Rechts steht, woran sie gerade hängt (`AttachedTo`) und ob sie richtig sitzt.
 3. Oben **Aufnehmen**, etwa eine halbe Minute warten, **Aufnahme beenden**. Unten erscheint das Zeitdiagramm mit der Taktzeit, die Leertaste spielt die Aufnahme ab.
 4. **Bearbeiten** wählen und zum Beispiel ein Tray mit dem Pfeilkreuz verschieben. Zurück zu **Live**: Der Roboter holt die Teile am neuen Platz ab, denn das Programm liest ihre Lage aus dem Simulator.
+
+**Zweites Beispiel:** `./start.sh --demo umsetzen` zeigt einen Roboter, der sechs Teile von links nach rechts setzt, beobachtet von zwei Kameras. Ablauf und SPS-Programm sind einfacher als in der Demo-Zelle, siehe [`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md). Beide Beispiele starten auch im Browser: auf den Projektnamen klicken, dort stehen sie unter **Beispiele**.
 
 ## 6. Schritt 2: Eigene Zelle aufbauen
 
@@ -107,7 +118,7 @@ Kurzfassung, ausführlich mit Prüfungen in [`05_inbetriebnahme.md`](05_inbetrie
 
 ## 8. Schritt 4: Ablauf in der SPS
 
-Die Dateien aus `plc/Sim` in das SPS-Projekt übernehmen und `FB_SimLink` aufrufen. Beispiel und Regeln stehen in [`04_sps.md`](04_sps.md). Mit `plc/Demo` gibt es ein vollständiges Programm für die Demo-Zelle.
+Die Dateien aus `plc/Sim` in das SPS-Projekt übernehmen und `FB_SimLink` aufrufen. Beispiel und Regeln stehen in [`04_sps.md`](04_sps.md). Vollständige Programme gibt es für beide Beispiele: `plc/LinksRechts` mit einer einzigen Schrittkette und `plc/Demo`, in dem Roboter und Linearachse gleichzeitig arbeiten.
 
 ## 9. Typische Stolpersteine
 
@@ -121,7 +132,7 @@ Die Dateien aus `plc/Sim` in das SPS-Projekt übernehmen und `FB_SimLink` aufruf
 | Ein Teil hängt schief am Greifer | Beim Anhängen bleibt es genau dort, wo es in diesem Moment ist. Die SPS hat angehängt, bevor der Roboter am Ziel war |
 | Magazin füllt sich nicht nach | Alle Teile sind verbraucht. Sie kommen erst zurück, wenn eine Teilesenke oder `bRemove` sie aus der Szene nimmt |
 | Kollisionen an Stellen, die sich berühren sollen | In **Meldungen** bei der Kollision **Berührung erlauben** wählen |
-| Port 8000 ist belegt | `./start.sh --port 8010` |
+| Port 8000 ist belegt | Oft läuft schon ein Simulator, dann genügt http://localhost:8000. Sonst `./start.sh --port 8010` |
 
 ## 10. Begriffe
 

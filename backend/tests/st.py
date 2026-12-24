@@ -976,7 +976,7 @@ class Parser:
         else:
             type_ = LREAL
             for e in values:
-                self._fits(LREAL, e)
+                self._fits(BASIC["INT"] if name == "INT_TO_LREAL" else LREAL, e)
         gets = [e.get for e in values]
         return Expr(type_, lambda f: function(*(get(f) for get in gets)))
 
@@ -1027,6 +1027,7 @@ FUNCTIONS: dict[str, tuple[int, Callable]] = {
     "ACOS": (1, math.acos),
     "ATAN": (1, math.atan),
     "SQRT": (1, math.sqrt),
+    "INT_TO_LREAL": (1, float),
     "ABS": (1, abs),
     "MIN": (2, min),
     "MAX": (2, max),

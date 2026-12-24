@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 from helpers import Runner, box, lin, obj, rot
 
+from prodsim import solids as so
 from prodsim.cad import Asset, Mesh, Node
 from prodsim.contact import Shapes
 from prodsim.model import Geometry, Magazine, Sensor
@@ -136,6 +137,30 @@ def test_sensor_ignores_its_carrier_and_other_types():
     assert not r.step()[2].detect
     r.axes = {1: 90.0}
     assert r.step()[2].found == 4
+
+
+U_SHAPE = so.cut(so.box(60, 40, 40), so.box(20, 50, 40, (0, 0, 20)))
+
+
+@pytest.mark.parametrize("turn", [(0, 0, 0), (30, 50, -70)])
+@pytest.mark.parametrize(
+    ("body", "at", "found"),
+    [
+        (so.box(40, 40, 40), (0, 0, 20), 1),  # below the edge between the two halves of the upper face
+        (so.cut(so.box(40, 40, 40), so.box(30, 30, 30, (0, 0, 5))), (0, 0, 20), 0),  # a hollow box
+        (U_SHAPE, (0, 0, 30), 0),  # between the legs
+        (U_SHAPE, (20, 5, 30), 1),
+        (U_SHAPE, (0, 0, 10), 1),
+    ],
+)
+def test_sensor_in_the_middle_of_a_part(body, at, found, turn):
+    """The zone touches no face, all that counts is whether there is material around it."""
+    shapes = Shapes({"body": so.asset("body", [("body", [(body, "#808080")])])})
+    part = obj(1, at=(7, 8, 9), turn=turn, geometry=Geometry(type="mesh", asset="body", node=1))
+    zone = Sensor(type="zone", size=(4, 4, 4))
+    middle = (part.pose.mat() @ [*at, 1])[:3]
+    r = Runner(part, obj(2, at=middle, turn=turn, sensor=zone), shapes=shapes)
+    assert r.step()[2].found == found
 
 
 def sink_line(sink=None, *more, attached_carrier=False):

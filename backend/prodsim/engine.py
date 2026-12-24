@@ -6,61 +6,25 @@ import logging
 import struct
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 
 import numpy as np
 
-from . import frames, plcif
+from . import plcif
 from .ads import Link
 from .cad import Asset
 from .contact import Shapes
 from .model import WORLD, Pose, Scene
+from .motion import frame
 from .sim import Command, Event, PlcData, Sim, State
 
 log = logging.getLogger(__name__)
 
-# Frame for the browser: head (type 1, 1 = all objects, number, -, time) and records.
-HEAD = struct.Struct("<BBHId")
-RECORD = np.dtype(
-    [
-        ("id", "<u2"),
-        ("flags", "<u2"),
-        ("parent", "<u2"),
-        ("error", "<u2"),
-        ("found", "<u2"),
-        ("count", "<u2"),
-        ("pos", "<f4", (3,)),
-        ("quat", "<f4", (4,)),
-        ("q", "<f4"),
-        ("dev", "<f4"),
-    ]
-)
-EXISTS, ATTACHED, DETECT, COLLISION, MOUNT_OK, IN_POS = 1, 2, 4, 8, 16, 32
 FRAME_TIME = 0.02  # seconds between two frames
 KEY_TIME = 1.0  # a recording gets a complete frame that often
 RESTART_TIME = 0.3  # bLive goes off that long after a reset in the browser, in seconds
 
 CTRL = struct.Struct("<??HI")
-
-
-def frame(t: float, states: Iterable[State], key: bool) -> bytes:
-    states = list(states)
-    r = np.zeros(len(states), RECORD)
-    if states:
-        world = np.array([s.world for s in states])
-        r["pos"], r["quat"] = world[:, :3, 3], frames.quaternions(world)
-        values = r[["id", "flags", "parent", "error", "found", "count", "q", "dev"]]
-        for k, s in enumerate(states):
-            flags = (
-                s.exists * EXISTS
-                | s.attached * ATTACHED
-                | s.detect * DETECT
-                | s.collision * COLLISION
-                | s.mount_ok * MOUNT_OK
-                | s.in_pos * IN_POS
-            )
-            values[k] = (s.obj.id, flags, s.parent, s.code, s.found, s.count, s.q, s.mount_dev)
-    return HEAD.pack(1, key, len(states), 0, t) + r.tobytes()
 
 
 def state_for_plc(sim: Sim, s: State) -> np.ndarray:
@@ -92,6 +56,8 @@ class Engine:
         self.on_frame, self.on_events = on_frame, on_events
         self.link = Link()
         self.lock = threading.RLock()
+        self._done = threading.Condition(self.lock)  # a cycle has ended
+        self._begun = self._ended = 0  # numbers of cycles
         self.sim = Sim(Scene())
         self.raw: dict[int, float] = {}  # values of the linked axes as they come from TwinCAT
         self.period = 0.0  # measured cycle time in seconds
@@ -172,6 +138,13 @@ class Engine:
         with self.lock:
             return frame(self.sim.time, self.sim.states.values(), True)
 
+    def fresh_frame(self, request: int) -> bytes:
+        """All objects after a cycle that begins after this call, for a picture on request."""
+        with self._done:
+            wanted = self._begun + 1
+            self._done.wait_for(lambda: self._ended >= wanted, 3)
+            return frame(self.sim.time, self.sim.states.values(), True, request)
+
     def close(self) -> None:
         self._stop = True
         self._thread.join(5)
@@ -183,6 +156,7 @@ class Engine:
         last = due = time.perf_counter()
         next_frame = next_key = 0.0
         while not self._stop:
+            self._begun += 1
             raw, plc = self.link.read()
             start = time.perf_counter()
             with self.lock:
@@ -209,6 +183,8 @@ class Engine:
                 live = self.sim.live and t >= self._restart
                 ctrl = CTRL.pack(live, bool(self.sim.collisions), plcif.VERSION, self._life)
                 outputs = dict(self._outputs)
+                self._ended = self._begun
+                self._done.notify_all()
             if data:
                 self.on_frame(data)
             if events:

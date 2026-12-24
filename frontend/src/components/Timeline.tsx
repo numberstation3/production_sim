@@ -103,7 +103,11 @@ function Tiles({ r }: { r: Recording }) {
         </div>
       ))}
       {!times.length && (
-        <p className="hint">Für die Taktzeit setzt das SPS-Programm am Anfang jedes Zyklus GVL_Sim.stCtrl.bCycle.</p>
+        <p className="hint">
+          {r.cycles.length
+            ? "Die Aufzeichnung enthält nur einen Zyklusanfang. Für die Taktzeit länger aufnehmen."
+            : "Für die Taktzeit setzt das SPS-Programm am Anfang jedes Zyklus GVL_Sim.stCtrl.bCycle."}
+        </p>
       )}
     </div>
   );
