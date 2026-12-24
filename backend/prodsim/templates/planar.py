@@ -11,7 +11,7 @@ from .. import solids as so
 from ..frames import Mat
 from . import parts as pt
 from .base import extra, number
-from .machine import FRONT, Machine, MachineParams, Values, height, lin, rot, scaled
+from .machine import ENDLESS, FRONT, Machine, MachineParams, Values, height, lin, rot, scaled
 from .mechanics import polar, two_circles
 
 # The plane seen from the front: X and Y of the MCS, Z is the third axis of a right-handed system
@@ -367,8 +367,8 @@ def cranks(p: CranksParams) -> Machine:
     reach = p.r1 + p.r2 + 14 * s  # of the pins in their slots, to both sides
     right = np.array([reach + 130 * s, 0.0])  # crank 2 in the horizontal slot
     down = np.array([70 * s, -reach - 34 * s])  # crank 1 in the vertical slot
-    m.part("M1", at=frames.translation([*down, 0]), axis=rot((0, 0, -1)))
-    m.part("M2", at=frames.translation([*right, 0]), axis=rot((0, 0, -1)))
+    m.part("M1", at=frames.translation([*down, 0]), axis=rot((0, 0, -1), *ENDLESS))
+    m.part("M2", at=frames.translation([*right, 0]), axis=rot((0, 0, -1), *ENDLESS))
     m.part("Flansch")
 
     def solve(q: Values) -> dict[str, Mat]:

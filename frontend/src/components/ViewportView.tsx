@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { endPlayback, getViewport, setViewport } from "../actions";
+import { endPlayback, getViewport, loadProjectFile, setViewport } from "../actions";
 import { useMoving, useSelected } from "../hooks";
 import { get, isMoving, set, toast, useStore } from "../store";
 import { type Side, Viewport } from "../viewport/Viewport";
@@ -152,8 +152,9 @@ export function ViewportView() {
 }
 
 function takeFile(file: File): void {
-  if (!get().project) toast("Bitte zuerst ein Projekt öffnen", true);
+  if (/\.zip$/i.test(file.name)) loadProjectFile(file);
+  else if (!get().project) toast("Bitte zuerst ein Projekt öffnen", true);
   else if (isMoving()) toast("Objekte lassen sich nur beim Bearbeiten einfügen, nicht im Live-Betrieb", true);
-  else if (!/\.(step|stp|stl)$/i.test(file.name)) toast("Einfügen geht mit STEP- und STL-Dateien", true);
+  else if (!/\.(step|stp|stl)$/i.test(file.name)) toast("Hier gehen STEP- und STL-Dateien und als ZIP gespeicherte Projekte", true);
   else set({ dialog: { kind: "import", file } });
 }

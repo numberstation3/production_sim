@@ -3,7 +3,7 @@ import pytest
 from helpers import Runner, box, lin, obj, rot
 
 from prodsim import plcif
-from prodsim.model import Magazine, Mount, Pose
+from prodsim.model import Magazine, Mount, Pose, Sensor
 from prodsim.sim import Command
 
 
@@ -37,6 +37,67 @@ def test_axis_with_limited_speed():
     r.axes = {1: 0.0}
     r.step(0.05)
     assert (r[1].q, r[1].in_pos) == (15, False)
+
+
+def test_axis_out_of_its_range():
+    """It is reported once, and a real axis that stands at its end is never quite still."""
+    r = Runner(obj(1, axis=lin(min=0, max=100)), obj(2, axis=rot(min=-90)))
+    for q in (0, 100, 100.09, -0.09):
+        r.axes = {1: q, 2: -90.09}
+        r.step()
+        assert (r[1].code, r[2].code) == (plcif.ERR_NONE, plcif.ERR_NONE)
+    r.axes = {1: 100.2, 2: 5000}  # the second one has no maximum
+    r.step()
+    assert (r[1].code, r[2].code) == (plcif.ERR_RANGE, plcif.ERR_NONE)
+    for q in (100.12, 100.06, 130):
+        r.axes[1] = q
+        assert r.step()[1].code == plcif.ERR_RANGE
+    assert r.pos(1) == [130, 0, 0]  # shown where TwinCAT has it
+    r.axes[1] = 100.04
+    assert r.step()[1].code == plcif.ERR_NONE
+    r.axes = {1: -3, 2: -91}
+    r.step()
+    assert r.events("below", "above") == [("above", 1, 0), ("below", 1, 0), ("below", 2, 0)]
+
+
+def test_range_of_an_axis_moved_by_hand():
+    r = Runner(obj(1, axis=lin(min=0, max=100)))
+    r.sim.set_manual(1, 120)
+    assert (r[1].code, r.events("above")) == (plcif.ERR_RANGE, [("above", 1, 0)])
+    r.sim.set_manual(1, 90)
+    assert r[1].code == plcif.ERR_NONE
+    r.sim.set_live(False)  # the layout is no motion
+    r.sim.set_manual(1, 120)
+    assert (r[1].code, r.events("above")) == (plcif.ERR_NONE, [])
+
+
+def test_limit_switches():
+    """A cylinder tells both ends like the switches at the real one, a light barrier what it sees."""
+    cylinder = lin(min=0, max=80, speed=100, at_min="GVL_IO.bBack", at_max="GVL_IO.bFront")
+    light = Sensor(type="zone", size=(5, 5, 5), symbol="GVL_IO.bLight")
+    r = Runner(
+        obj(1, axis=cylinder, geometry=box()),
+        obj(2, at=(80, 0, 5), sensor=light),
+        obj(3, axis=lin(min=0, max=5)),  # nobody wants to know it
+        obj(4, axis=lin(at_max="GVL_IO.bNever")),  # without a maximum it has no end
+    )
+
+    def signals():
+        return "".join(str(int(v)) for v in r.sim.signals().values())
+
+    r.axes = {1: 0, 4: 1e6}
+    assert list(r.step().sim.signals()) == [(1, "min"), (1, "max"), (2, "detect"), (4, "max")]
+    assert signals() == "1000"
+    r.axes[1] = 80
+    seen = [signals()]
+    for _ in range(85):
+        r.step(0.01)
+        if signals() != seen[-1]:
+            seen.append(signals())
+            if seen[-1] == "0100":
+                raise AssertionError("the switch closes before the light barrier")
+    assert seen == ["1000", "0000", "0010", "0110"]
+    assert (r[1].q, r[1].in_pos) == (80, True)
 
 
 def test_attached_object_follows_and_stays_after_release():

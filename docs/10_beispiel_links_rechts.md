@@ -131,7 +131,7 @@ In Wahrheit liegen die Relais bei 302 / −396 und 98 / −298, die Abweichung i
 | Schritt | Bisher | Mit Bildverarbeitung |
 |---|---|---|
 | 10 | Lage aus `GVL_Sim.aObj[nPart].stPose` | X, Y und U aus dem Bild, zum Beispiel über ADS in eine Variable vom Typ `ST_SimPose` geschrieben. Dazu Z = −312, die Oberseite der linken Ablage |
-| 14 | `nPart` aus der Liste `PARTS` | Nummer des Teils zwischen den Fingern. Dafür im Simulator einen **Bereichssensor** mit 20 × 20 × 10 mm einfügen, am `TCP` befestigen und die Lage auf 0 / 0 / 0 stellen. Er meldet das Teil in `nObject` |
+| 14 | `nPart` aus der Liste `PARTS` | Nummer des Teils zwischen den Fingern. Dafür im Simulator den Greifer auswählen und einen **Bereichssensor** einfügen, er sitzt dann am `TCP`. Er meldet das Teil in `nObject` |
 
 ## 6. Eigene Änderungen
 

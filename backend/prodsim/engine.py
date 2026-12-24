@@ -179,7 +179,7 @@ class Engine:
                 if data:
                     next_frame = t + FRAME_TIME * 0.9  # tolerance, the cycle is not exact
                     self._pending = set()
-                sensors = {i: s.detect for i, s in self.sim.states.items() if s.obj.sensor}
+                signals = self.sim.signals()
                 live = self.sim.live and t >= self._restart
                 ctrl = CTRL.pack(live, bool(self.sim.collisions), plcif.VERSION, self._life)
                 outputs = dict(self._outputs)
@@ -189,7 +189,7 @@ class Engine:
                 self.on_frame(data)
             if events:
                 self.on_events(events)
-            self.link.write(ctrl, outputs, sensors)
+            self.link.write(ctrl, outputs, signals)
 
             now = time.perf_counter()
             self.work += 0.05 * (now - start - self.work)

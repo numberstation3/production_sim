@@ -25,6 +25,9 @@ def rot(direction=(0, 0, 1), **kw):
     return Axis(type="rot", dir=direction, **kw)
 
 
+PROBLEMS = ("collision", "unreachable", "below", "above")  # events that no example may have
+
+
 class Runner:
     """Simulation in live mode with a clock, a PLC and axes to play with."""
 

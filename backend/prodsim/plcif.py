@@ -56,6 +56,7 @@ ERR_NONE = 0
 ERR_TARGET = 1  # AttachedTo: there is no such object (any more)
 ERR_LOOP = 2  # AttachedTo: the chain would be closed to a loop
 ERR_KIN = 3  # closed kinematic: its parts cannot follow the positions of its axes
+ERR_RANGE = 4  # axis: the value from TwinCAT is beyond its minimum or maximum
 
 
 def plc_string(text: str, size: int = 32) -> bytes:

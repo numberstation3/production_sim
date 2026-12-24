@@ -13,6 +13,8 @@ const axis = (type: "rot" | "lin", value: number): Axis => ({
   offset: 0,
   min: null,
   max: null,
+  at_min: "",
+  at_max: "",
   speed: 0,
   value,
   link: null,

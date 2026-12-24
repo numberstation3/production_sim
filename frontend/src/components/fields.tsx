@@ -223,6 +223,31 @@ export function Button(p: ButtonProps) {
   );
 }
 
+/** Button that asks for a file. */
+export function FileButton({
+  accept,
+  onFile,
+  ...look
+}: Omit<ButtonProps, "onClick"> & { accept: string; onFile: (file: File) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Button {...look} onClick={() => ref.current?.click()} />
+      <input
+        ref={ref}
+        type="file"
+        accept={accept}
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = ""; // the same file can be chosen again
+          if (file) onFile(file);
+        }}
+      />
+    </>
+  );
+}
+
 interface SectionProps {
   title: string;
   children: ReactNode;

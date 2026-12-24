@@ -64,8 +64,10 @@ class Axis(Model):
     dir: Vec3 = (0.0, 0.0, 1.0)  # direction in the frame of the object
     scale: float = 1.0  # position = scale * value + offset (mm or degrees)
     offset: float = 0.0
-    min: float | None = None
+    min: float | None = None  # range of the real axis; a value from TwinCAT beyond it is reported
     max: float | None = None
+    at_min: str = ""  # additional BOOL symbols in the PLC, TRUE at this end of the range, like limit switches
+    at_max: str = ""
     # 0 = follows the value at once; else mm/s or deg/s, e.g. a cylinder driven by a BOOL
     speed: Annotated[float, Field(ge=0)] = 0.0
     value: float = 0.0  # position without a link (manual mode)
@@ -190,6 +192,14 @@ class Obj(Model):
     @property
     def part_type(self) -> str:
         return self.ptype or self.name
+
+    @property
+    def outputs(self) -> list[tuple[str, str, bool]]:
+        """BOOL symbols in the PLC that the simulator writes: what they tell, symbol, inverted."""
+        s, a = self.sensor, self.axis
+        found = [("detect", s.symbol, s.invert)] if s else []
+        found += [("min", a.at_min, False), ("max", a.at_max, False)] if a else []
+        return [output for output in found if output[1]]
 
 
 class AdsConfig(Model):

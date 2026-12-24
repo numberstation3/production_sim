@@ -28,6 +28,8 @@ from . import plcif
 from .model import AdsConfig, AxisLink, Obj, Scene
 from .sim import Command, PlcData
 
+Signals = Mapping[tuple[int, str], bool]  # see Sim.signals
+
 log = logging.getLogger(__name__)
 
 TCP_PORT = 48898
@@ -319,21 +321,21 @@ class PlcPart:
                     )
 
         self._axes: list[tuple[int, int, struct.Struct]] = []  # object, handle, format
+        used: dict[str, str] = {}  # variable -> what it is already used for
         for o, link in _links(scene, "plc"):
+            used.setdefault(link.name.lower(), f"steuert schon „{o.name}“")
             if not link.name:
                 self.errors[o.id] = _nothing_chosen(o)
             elif kind := self._number(o.id, link.name):
                 self._axes.append((o.id, target.handle(link.name), kind))
-        self._outputs: dict[int, tuple[int, bool]] = {}  # sensor -> handle, inverted
-        owner: dict[str, Obj] = {}  # variable -> its sensor
+        self._outputs: dict[tuple[int, str], tuple[int, bool]] = {}  # signal -> handle, inverted
         for o in scene.objects:
-            if not o.sensor or not o.sensor.symbol:
-                continue
-            other = owner.setdefault(o.sensor.symbol.lower(), o)
-            if other is not o:
-                self.errors[o.id] = f"SPS-Variable „{o.sensor.symbol}“ gehört schon zu „{other.name}“"
-            elif not self.occupied and self._writable(o.id, o.sensor.symbol):
-                self._outputs[o.id] = (target.handle(o.sensor.symbol), o.sensor.invert)
+            for what, name, invert in o.outputs:
+                if use := used.get(name.lower()):  # writing it would undo a command or another signal
+                    self.errors[o.id] = f"SPS-Variable „{name}“ {use}"
+                elif not self.occupied and self._writable(o.id, name):
+                    self._outputs[o.id, what] = (target.handle(name), invert)
+                used.setdefault(name.lower(), f"gehört schon zu „{o.name}“")
 
     def _others(self) -> bool:
         """Whether another simulator is at work: it counts its cycles in nLifeCount."""
@@ -403,7 +405,7 @@ class PlcPart:
             )
         return axes, PlcData(commands, bool(ctrl["bReset"]), bool(ctrl["bCycle"]))
 
-    def write(self, ctrl: bytes, objects: Mapping[int, bytes], sensors: Mapping[int, bool]) -> None:
+    def write(self, ctrl: bytes, objects: Mapping[int, bytes], signals: Signals) -> None:
         """Write what has changed. ctrl and objects: the state part of the structures."""
         data: dict[int, bytes] = {}
         if self.size:
@@ -411,9 +413,9 @@ class PlcPart:
             if not self._written:  # clear what an old project may have left behind
                 data |= dict.fromkeys(self._rows, bytes(plcif.OBJ_STATE.itemsize))
             data |= {self._rows[n - 1]: b for n, b in objects.items() if n <= self.size}
-        for oid, (handle, invert) in self._outputs.items():
-            if oid in sensors:
-                data[handle] = bytes([sensors[oid] != invert])
+        for output, (handle, invert) in self._outputs.items():
+            if output in signals:
+                data[handle] = bytes([signals[output] != invert])
         data = {h: b for h, b in data.items() if self._written.get(h) != b}
         if data:
             self.target.sum_write([(SYM_VALUE, h, b) for h, b in data.items()])
@@ -529,13 +531,13 @@ class Link:
             self.duration = time.perf_counter() - start
         return axes, commands
 
-    def write(self, ctrl: bytes, objects: Mapping[int, bytes], sensors: Mapping[int, bool]) -> None:
+    def write(self, ctrl: bytes, objects: Mapping[int, bytes], signals: Signals) -> None:
         with self._lock:
             if self._plc is None or self._broken:
                 return
             start = time.perf_counter()
             try:
-                self._plc.write(ctrl, objects, sensors)
+                self._plc.write(ctrl, objects, signals)
             except ERRORS as e:
                 self._lost(e)
                 return
@@ -618,7 +620,7 @@ def _needs(scene: Scene) -> tuple:
         (
             o.id,
             o.axis.link.model_dump_json() if o.axis and o.axis.link else "",
-            (o.sensor.symbol, o.sensor.invert) if o.sensor else "",
+            *o.outputs,
         )
         for o in scene.objects
     )

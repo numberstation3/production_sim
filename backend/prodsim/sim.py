@@ -19,6 +19,8 @@ from .templates import Unreachable
 
 RELEASED = (False, WORLD)  # bAttach, AttachedTo
 SHOWN = 0.1  # seconds that a short state lasts at least, so every task of the PLC sees it
+BEYOND = 0.1  # mm or degrees that an axis may be out of its range, a real one is never quite still
+SWITCH = 0.5  # mm or degrees before the end of an axis where its limit switch closes
 
 
 @dataclass(slots=True)
@@ -43,7 +45,8 @@ class PlcData:
 @dataclass(slots=True)
 class Event:
     t: float
-    kind: str  # attach, release, detect, clear, collision, unreachable, remove, refill, cycle, reset
+    # attach, release, detect, clear, collision, unreachable, below, above, remove, refill, cycle, reset
+    kind: str
     obj: int = 0
     other: int = 0
 
@@ -63,6 +66,7 @@ class State:
     seen: tuple[bool, int] = RELEASED  # last command of the PLC that was carried out
     error: int = plcif.ERR_NONE  # of the last command
     stuck: bool = False  # base and flange of a closed kinematic that cannot follow its axes
+    beyond: bool = False  # the axis is out of its range
     detect: bool = False
     found: int = 0  # sensor: detected object; magazine: next part
     count: int = 0  # attached objects of the whole chain; magazine: parts left
@@ -81,7 +85,17 @@ class State:
     @property
     def code(self) -> int:
         """The error for the PLC and the browser."""
-        return self.error or (plcif.ERR_KIN if self.stuck else plcif.ERR_NONE)
+        rest = plcif.ERR_KIN if self.stuck else plcif.ERR_RANGE if self.beyond else plcif.ERR_NONE
+        return self.error or rest
+
+    def tells(self, what: str) -> bool:
+        """State of one of its outputs, see Obj.outputs."""
+        a = self.obj.axis
+        if what == "min":
+            return a.min is not None and self.q <= a.min + SWITCH
+        if what == "max":
+            return a.max is not None and self.q >= a.max - SWITCH
+        return self.detect
 
 
 NO_COMMAND = Command()
@@ -134,6 +148,7 @@ class Sim:
                 p.exists = False
             self.slots[mid] = [None] * places
             self._fill(self.states[mid], parts)
+        self._outputs = [(s, what) for s in self.states.values() for what, *_ in s.obj.outputs]
         # contacts are only checked in live mode, the shapes of large files take a while
         self.contacts = ContactWorld(self.scene if self.live else Scene(), self.shapes)
         for i, s in self.states.items():
@@ -184,6 +199,7 @@ class Sim:
             if way:
                 s.q = value if in_pos else s.q + (limit if way > 0 else -limit)
                 s.dirty = s.changed = True
+            self._check_range(s)
         # first the motion, then the commands: a part is attached where it is in this cycle
         self._update_world()
         if self.live:
@@ -213,10 +229,26 @@ class Sim:
         s = self.states[i]
         s.q = q
         s.dirty = s.changed = True
+        self._check_range(s)
+
+    def signals(self) -> dict[tuple[int, str], bool]:
+        """State of all outputs, by object and what they tell."""
+        return {(s.obj.id, what): s.tells(what) for s, what in self._outputs}
 
     def drain_events(self) -> list[Event]:
         events, self.events = self.events, []
         return events
+
+    def _check_range(self, s: State) -> None:
+        """Report an axis that moves to where the real one cannot go."""
+        if not self.live:
+            return
+        a, slack = s.obj.axis, BEYOND / 2 if s.beyond else BEYOND
+        below = a.min is not None and s.q < a.min - slack
+        above = a.max is not None and s.q > a.max + slack
+        if (below or above) and not s.beyond:
+            self._event("below" if below else "above", s.obj.id)
+        self._set(s, beyond=below or above)
 
     # ---------------------------------------------------------------- poses
 

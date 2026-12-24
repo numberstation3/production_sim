@@ -116,8 +116,42 @@ def test_two_sensors_on_one_variable(runtime, plc_device, link):
     link.load(scene(sensors=[("GVL_IO.bLight", False), ("gvl_io.blight", False)]))
     wait(lambda: states(link)[3] == "error")
     assert link.errors() == {41: "SPS-Variable „gvl_io.blight“ gehört schon zu „S40“"}
-    link.write(bytes(8), {}, {40: True, 41: False})
+    link.write(bytes(8), {}, {(40, "detect"): True, (41, "detect"): False})
     assert plc_device["GVL_IO.bLight"]
+
+
+def test_limit_switches_of_an_axis(runtime, plc_device, link):
+    def cylinder(at_max):
+        axis = Axis(type="lin", min=0, max=50, at_min="GVL_IO.bLight", at_max=at_max)
+        return Scene(objects=[Obj(id=7, name="Zylinder", axis=axis)], ads=AdsConfig(enabled=True, ip=IP))
+
+    link.load(cylinder("MAIN.bClose"))
+    wait(lambda: states(link)[3] == "ok")
+    for back, front in ((True, False), (False, False), (False, True)):
+        link.write(bytes(8), {}, {(7, "min"): back, (7, "max"): front})
+        assert (plc_device["GVL_IO.bLight"], plc_device["MAIN.bClose"]) == (back, front)
+    # one variable cannot tell both ends, but still one of them
+    link.load(cylinder("gvl_io.blight"))
+    wait(lambda: states(link)[3] == "error")
+    assert link.errors() == {7: "SPS-Variable „gvl_io.blight“ gehört schon zu „Zylinder“"}
+    link.write(bytes(8), {}, {(7, "min"): True, (7, "max"): False})
+    assert plc_device["GVL_IO.bLight"]
+
+
+def test_a_command_is_never_overwritten(runtime, plc_device, link):
+    """A variable that moves an axis cannot also be the one of a limit switch or a sensor."""
+    s = scene(plc("MAIN.bClose"), sensors=[("main.bclose", False)])
+    s.objects[0].axis.at_min = "MAIN.bClose"
+    plc_device["MAIN.bClose"] = True
+    link.load(s)
+    wait(lambda: states(link)[3] == "error")
+    assert link.errors() == {
+        1: "SPS-Variable „MAIN.bClose“ steuert schon „A1“",
+        40: "SPS-Variable „main.bclose“ steuert schon „A1“",
+    }
+    link.write(bytes(8), {}, {(1, "min"): False, (40, "detect"): False})
+    assert plc_device["MAIN.bClose"]
+    assert link.read()[0] == {1: 1}
 
 
 def test_variable_that_refuses_to_be_written(nc_device, link):
@@ -136,7 +170,7 @@ def test_variable_that_refuses_to_be_written(nc_device, link):
         link.load(scene(nc("Förderer"), sensors=sensors))
         wait(lambda: states(link)[3] == "error")
         assert link.errors() == {40: "SPS-Variable „GVL_Const.bFix“ lässt sich nicht beschreiben"}
-        link.write(bytes(8), {}, {40: True, 41: True})
+        link.write(bytes(8), {}, {(40, "detect"): True, (41, "detect"): True})
         assert link.read()[0] == {1: 600.25}
         assert device["GVL_IO.bLight"]
         assert link.lost is None
@@ -180,14 +214,14 @@ def test_states_are_written_without_touching_the_commands(runtime, plc_device, l
     wait(lambda: states(link)[3] == "ok")
     ctrl = np.array([(True, False, plcif.VERSION, 42)], plcif.CTRL_STATE).tobytes()
     pose = (1.5, 2, 3, 4, 5, 6)
-    link.write(ctrl, {3: record(bExists=True, stPose=pose, sName=b"Teil")}, {40: False})
+    link.write(ctrl, {3: record(bExists=True, stPose=pose, sName=b"Teil")}, {(40, "detect"): False})
     o = plc_device.obj[2]
     assert (o["bExists"], o["AttachedTo"], o["sName"]) == (True, 9, b"Teil")
     assert o["stPose"].tolist() == list(pose)
     assert plc_device.obj[30]["sName"] == b""
     assert plc_device.ctrl.nLifeCount == 42
     assert plc_device["GVL_IO.bLight"]  # inverted: TRUE while nothing is detected
-    link.write(ctrl, {}, {40: True})
+    link.write(ctrl, {}, {(40, "detect"): True})
     assert not plc_device["GVL_IO.bLight"]
 
 
@@ -209,12 +243,12 @@ def test_two_simulators_on_one_plc(runtime, plc_device, link):
     assert states(link) == ["ok", "ok", "ok", "error"]
     assert link.read() == ({1: 12.5}, None)
     ctrl = np.array([(True, False, plcif.VERSION, 0)], plcif.CTRL_STATE).tobytes()
-    link.write(ctrl, {1: record(bExists=True)}, {40: True})
+    link.write(ctrl, {1: record(bExists=True)}, {(40, "detect"): True})
     assert not (plc_device.ctrl.bLive or plc_device.obj[0]["bExists"] or plc_device["GVL_IO.bLight"])
     ended.set()
     thread.join()
     wait(lambda: states(link)[3] == "ok")
-    link.write(ctrl, {1: record(bExists=True)}, {40: True})
+    link.write(ctrl, {1: record(bExists=True)}, {(40, "detect"): True})
     assert plc_device.ctrl.bLive and plc_device.obj[0]["bExists"] and plc_device["GVL_IO.bLight"]
 
 
@@ -296,7 +330,7 @@ def test_plc_with_an_old_gvl_sim(nc_device, link, name):
         assert states(link)[2] == "ok"
         for _ in range(3):
             assert link.read() == ({1: 600.25, 2: 3.0}, None)
-            link.write(bytes(8), {1: record(bExists=True)}, {40: True})
+            link.write(bytes(8), {1: record(bExists=True)}, {(40, "detect"): True})
         assert device["GVL_IO.bLight"] and not device.obj["bExists"].any()
     finally:
         r.close()

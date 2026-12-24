@@ -1,5 +1,6 @@
 import { Box3, Matrix4 } from "three";
 import { api } from "./api";
+import { kindOf } from "./kinds";
 import { isInside, matrixToPose, poseFor, poseToMatrix, subtree, ZERO } from "./math";
 import { Playback } from "./motion";
 import { get, layoutNow, type Pick, run, set, toast } from "./store";
@@ -15,7 +16,8 @@ export const getViewport = () => viewport;
 
 interface Place {
   parent: number;
-  pose: Pose;
+  pose: Pose | null; // null = where the template puts it
+  text?: string; // what the user should know about it
 }
 
 /** The parts of a magazine come and go, so the magazine itself carries what stands on them. */
@@ -23,7 +25,7 @@ const carrier = (id: number) => get().byId.get(id)?.stock_of ?? id;
 
 /** A free place in the view for a new object. It belongs to what it stands on and moves with it.
  *  foot: the point of the object that stands there. */
-export function freePlace(size: [number?, number?] = [], foot: Vec3 = [0, 0, 0]): Place {
+export function freePlace(size: [number?, number?] = [], foot: Vec3 = [0, 0, 0]): Place & { pose: Pose } {
   const found = viewport?.freePlace(...size);
   if (!found) return { parent: WORLD, pose: ZERO };
   const world = new Matrix4().setPosition(found.at.x - foot[0], found.at.y - foot[1], found.at.z - foot[2]);
@@ -61,9 +63,20 @@ function selectedRobot(): Flange | undefined {
 
 const BESIDE = 70; // mm from the middle of the flange, there is room beside a gripper
 
+/** The selected frame or flange, or the TCP of the selected gripper. */
+export function selectedFrame(): { frame: Obj; ofGripper: boolean } | undefined {
+  const { scene, selection, byId, templates } = get();
+  const o = selection === null ? undefined : byId.get(selection);
+  const gripper = o && scene.objects.find((g) => g.template?.kind === "gripper" && g.template.ids.includes(o.id));
+  const frame = gripper ? byId.get(gripper.template?.ids.at(-1) ?? WORLD) : o;
+  if (!frame) return undefined;
+  const fits = kindOf(frame, templates)[0] === "frame" || flanges().some((f) => f.flange === frame.id);
+  return fits ? { frame, ofGripper: gripper !== undefined } : undefined;
+}
+
 /** Place for a new camera: beside the selected one, at the selected robot, or above the selected object or
  *  a free place, looking down. */
-function placeForCamera(distance: number): Place & { robot?: Obj } {
+function placeForCamera(distance: number): Place {
   const { selection, byId } = get();
   const other = selection === null ? undefined : byId.get(selection);
   if (other?.camera) {
@@ -71,7 +84,10 @@ function placeForCamera(distance: number): Place & { robot?: Obj } {
     return { parent: other.parent, pose: matrixToPose(poseToMatrix(other.pose).multiply(beside)) };
   }
   const at = selectedRobot();
-  if (at) return { parent: at.flange, pose: { ...ZERO, x: BESIDE }, robot: at.robot };
+  if (at) {
+    const text = `Die Kamera sitzt neben dem Flansch von „${at.robot.name}“ und fährt mit`;
+    return { parent: at.flange, pose: { ...ZERO, x: BESIDE }, text };
+  }
   const above = other && viewport?.topOf(other.id);
   if (!above) {
     const { parent, pose } = freePlace();
@@ -93,24 +109,21 @@ export async function cameraToView(o: Obj): Promise<void> {
   await run(api.patch(o.id, { pose }));
 }
 
+function placeFor(t: Template, params: Params): Place {
+  if (t.kind === "camera") return placeForCamera(Number(params.distance));
+  if (t.kind === "table") return { parent: WORLD, pose: null }; // its origin is its top, so it brings its own height
+  const free = t.kind === "gripper" && robotWithoutTool();
+  if (free) return { parent: free.flange, pose: ZERO, text: `Der Greifer sitzt am Flansch von „${free.robot.name}“` };
+  const frame = (t.kind === "beam" || t.kind === "zone") && selectedFrame()?.frame;
+  if (frame) return { parent: frame.id, pose: ZERO, text: `Der Sensor sitzt an „${frame.name}“ und bewegt sich mit` };
+  return freePlace(t.sketch?.size);
+}
+
 export async function insertTemplate(t: Template, params: Params): Promise<void> {
-  const place = t.kind === "gripper" ? robotWithoutTool() : undefined;
-  if (place) {
-    const id = await run(api.insertTemplate(t.kind, params, place.flange, ZERO));
-    if (id !== undefined) toast(`Der Greifer sitzt am Flansch von „${place.robot.name}“`);
-    added(id);
-    return;
-  }
-  if (t.kind === "camera") {
-    const { parent, pose, robot } = placeForCamera(Number(params.distance));
-    const id = await run(api.insertTemplate(t.kind, params, parent, pose));
-    if (id !== undefined && robot) toast(`Die Kamera sitzt neben dem Flansch von „${robot.name}“ und fährt mit`);
-    added(id);
-    return;
-  }
-  // the origin of a table is its top, so it brings its own height
-  const { parent, pose } = t.kind === "table" ? { parent: WORLD, pose: null } : freePlace(t.sketch?.size);
-  added(await run(api.insertTemplate(t.kind, params, parent, pose)));
+  const { parent, pose, text } = placeFor(t, params);
+  const id = await run(api.insertTemplate(t.kind, params, parent, pose));
+  if (id !== undefined && text) toast(text);
+  added(id);
 }
 
 /** Select a new object and make sure that it is in the picture. */
@@ -160,6 +173,26 @@ export async function surfacePicked(pick: Pick, frame: Matrix4, hit: number): Pr
   } else {
     await run(api.moveOrigin(o.id, matrixToPose(own.clone().invert().multiply(frame)), pick.use === "axis"));
   }
+}
+
+// ------------------------------------------------------------------ projects as files
+
+/** Save a project as a file, the browser puts it where all downloads go. */
+export async function saveProjectFile(name: string): Promise<void> {
+  const file = await run(api.projectFile(name));
+  if (!file) return;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = `${name}.zip`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000); // large files need a while
+}
+
+/** Open a project from a file and return its name; it never replaces another project. */
+export async function loadProjectFile(file: File): Promise<string | undefined> {
+  const name = await run(api.loadProject(file));
+  if (name !== undefined) toast(`Aus der Datei ist das Projekt „${name}“ geworden`);
+  return name;
 }
 
 // ------------------------------------------------------------------ recordings

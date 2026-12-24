@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { duplicateSelected, endPlayback, getViewport, removeSelected, togglePlaying } from "./actions";
 import { api } from "./api";
 import { Dialogs } from "./components/Dialogs";
@@ -9,7 +9,7 @@ import { Timeline } from "./components/Timeline";
 import { Topbar } from "./components/Topbar";
 import { Tree } from "./components/Tree";
 import { ViewportView } from "./components/ViewportView";
-import { dismiss, get, isMoving, run, set, useStore } from "./store";
+import { dismiss, get, isMoving, run, set, toast, useStore } from "./store";
 
 export function App() {
   const connected = useStore((s) => s.connected);
@@ -51,8 +51,15 @@ export function App() {
 
 function Toasts() {
   const toasts = useStore((s) => s.toasts);
+  const dialog = useStore((s) => s.dialog);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // what is shown last lies on top, also above a dialog
+    ref.current?.hidePopover();
+    if (toasts.length) ref.current?.showPopover();
+  }, [toasts, dialog]);
   return (
-    <div className="toasts" aria-live="polite">
+    <div className="toasts" ref={ref} popover="manual" aria-live="polite">
       {toasts.map((t) => (
         <button key={t.id} type="button" className={t.error ? "bad" : ""} title="Ausblenden" onClick={() => dismiss(t.id)}>
           <Icon name={t.error ? "warning" : "check"} />
@@ -67,8 +74,14 @@ const SIDES = { 1: "iso", 2: "top", 3: "front", 4: "right" } as const;
 
 function shortcut(e: KeyboardEvent): void {
   const target = e.target as HTMLElement;
-  if (get().dialog || target.closest("input:not([type=range], [type=checkbox]), textarea, select")) return;
   const key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && key === "s") {
+    e.preventDefault(); // the browser would save its page
+    target.blur(); // takes over what has just been typed
+    if (get().project) toast("Alles ist gespeichert. Für eine Datei zum Sichern auf den Projektnamen klicken.");
+    return;
+  }
+  if (get().dialog || target.closest("input:not([type=range], [type=checkbox]), textarea, select")) return;
   const edit = get().project && !isMoving();
   const actions: Record<string, (() => void) | false | null | undefined | ""> = e.ctrlKey || e.metaKey
     ? {

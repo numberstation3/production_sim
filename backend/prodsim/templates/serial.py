@@ -8,7 +8,7 @@ from .. import frames
 from .. import solids as so
 from . import parts as pt
 from .base import extra, number
-from .machine import Machine, MachineParams, height, lin, rot, scaled
+from .machine import WRIST, Machine, MachineParams, height, lin, rot, scaled
 
 # ---------------------------------------------------------------------- six axes
 
@@ -35,7 +35,7 @@ def robot(p: RobotParams) -> Machine:
         ("A5", so.Y, (0, 0, p.l2)),
         ("A6", so.Z, (0, 0, p.l3)),
     ):
-        m.part(name, above, frames.translation(at), rot(axis))
+        m.part(name, above, frames.translation(at), rot(axis, *(WRIST if name == "A6" else ())))
         above = name
     m.draw = lambda: _robot_body(p)
 
@@ -182,7 +182,7 @@ def scara(p: ScaraParams) -> Machine:
     m.part("M1", axis=rot(so.Z, -140, 140))
     m.part("M2", "M1", frames.translation([p.inner, 0, 0]), rot(so.Z, -150, 150))
     m.part("M3", "M2", frames.translation([p.outer, 0, 0]), lin(so.Z, -p.stroke, 0), body=False)
-    m.part("M4", "M3", axis=rot(so.Z, -360, 360))
+    m.part("M4", "M3", axis=rot(so.Z, *WRIST))
     m.part("Flansch", "M4", frames.rotation(so.X, p.turn))
     if p.coupling:
         m.solve = lambda q: {"M4": frames.translation([0, 0, p.coupling * q[3]])}
@@ -298,7 +298,7 @@ def swivel(p: SwivelParams) -> Machine:
     m.part("M1", axis=lin(so.X, 0, p.travel))
     m.part("M2", "M1", axis=rot(so.Z))
     m.part("M3", "M2", axis=lin(so.Z, p.low, p.high, p.low))
-    m.part("M4", "M3", frames.translation([p.arm, 0, 0]), rot(so.Z))
+    m.part("M4", "M3", frames.translation([p.arm, 0, 0]), rot(so.Z, *WRIST))
     m.part("Flansch", "M4")
     s = scaled(p.arm, 250)
     disc, w = min(150 * s, 1.5 * p.arm), 52 * s

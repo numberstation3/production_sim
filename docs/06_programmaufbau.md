@@ -51,6 +51,7 @@ Virtuelle Kameras hängen an `server.py` wie ein weiterer Browser, laufen aber i
 | `model.py` | Datenmodell, zugleich das Dateiformat | `Scene`, `Obj`, `Axis`, `Pose` |
 | `editor.py` | Änderungen am Aufbau, Rückgängig | `Editor`, `check` |
 | `project.py` | Projekte auf der Platte | `Workspace`, `Project`, `Assets` |
+| `archive.py` | Ein Projekt als eine Datei: packen und laden | `pack`, `unpack` |
 | `cad.py` | STEP und STL einlesen, GLB schreiben | `import_file`, `Asset` |
 | `solids.py` | Baukasten für die Körper der Vorlagen | `box`, `cylinder`, `fuse`, `cut`, `asset` |
 | `recorder.py` | Aufzeichnung und Auswertung | `Recorder`, `analyse` |
@@ -74,7 +75,7 @@ Virtuelle Kameras hängen an `server.py` wie ein weiterer Browser, laufen aber i
 | `viewport/Viewport.ts` | 3D-Ansicht: zeichnen, auswählen, ziehen |
 | `viewport/bodies.ts`, `assets.ts`, `ground.ts` | Körper, CAD-Dateien, Boden |
 | `components/` | Bedienflächen: `Topbar`, `Tree`, `Inspector`, `Dialogs`, `Timeline`, … |
-| `kinds.ts` | Symbole der Vorlagen, Texte zu `nError` |
+| `kinds.ts` | Symbole der Vorlagen, Texte zu `nError`, welche Meldungen als Warnung zählen |
 
 ### SPS, `plc/`
 
@@ -115,7 +116,7 @@ Verbinden kann Sekunden dauern. Deshalb macht es der Thread `ads`, und der Reche
 | 3 | `Sim.step` | Der eigentliche Zyklus, siehe unten |
 | 4 | `state_for_plc` | Zustand jedes geänderten Objekts als `ST_SimObject` |
 | 5 | `frame` | Höchstens alle 20 ms ein Bild für die Browser, nur mit geänderten Objekten |
-| 6 | `Link.write` | Geänderte Zustände und Sensorvariablen an die SPS |
+| 6 | `Link.write` | Geänderte Zustände an die SPS, dazu die einzelnen Variablen für Sensoren und Endlagen (`Sim.signals`) |
 | 7 | | Warten bis zum nächsten Takt |
 
 `Sim.step` in `sim.py`:
@@ -123,7 +124,7 @@ Verbinden kann Sekunden dauern. Deshalb macht es der Thread `ads`, und der Reche
 | Nr | Funktion | Was passiert |
 |---|---|---|
 | 1 | | Flanken von `bReset` und `bCycle` |
-| 2 | | Achsen setzen, mit **Tempo** begrenzt, wenn eines eingestellt ist |
+| 2 | `_check_range` | Achsen setzen, mit **Tempo** begrenzt, wenn eines eingestellt ist. Danach prüfen, ob sie in ihrem Bereich sind |
 | 3 | `_drive` | Geschlossene Kinematiken: Stäbe und Flansch folgen den Motoren |
 | 4 | `_update_world` | Lage in der Welt für alles, was sich bewegt hat. Eltern kommen vor Kindern |
 | 5 | `_attach` | `bAttach` und `AttachedTo` ausführen |
@@ -222,7 +223,7 @@ Beispiel: Der Benutzer zieht einen Tisch um 100 mm.
 | 2 | `Viewport.drop` → `api.patch` | Beim Loslassen: `PATCH /api/objects/1` mit der neuen Lage |
 | 3 | `Simulator.edit` | Lehnt ab, wenn der Live-Betrieb an ist |
 | 4 | `Editor.change` | Kopie der Szene, Änderung daran, dann `_stock` (Teile der Magazine), `_drive` (geschlossene Kinematiken), `_ports` (Ports neuer Kameras) und `check` (Regeln). Schlägt etwas fehl, bleibt alles beim Alten |
-| 5 | `Project.save` | Erst in eine neue Datei, dann umbenennen. Ein Absturz hinterlässt nie ein halbes Projekt |
+| 5 | `Project.save` | Erst in eine neue Datei, dann umbenennen. Ein Absturz hinterlässt nie ein halbes Projekt. Lässt sich die Datei nicht schreiben, gilt auch die Änderung nicht |
 | 6 | `Engine.load` → `Link.load` | Die Laufzeit beginnt neu. Achsen und Variablen werden nur gesucht, wenn sich Verknüpfungen geändert haben |
 | 7 | `scene_message` | Alle Browser bekommen die neue Szene |
 
@@ -276,7 +277,7 @@ Ein Projekt speichert nur Art und Maße. `mechanisms` baut die Kinematik daraus 
 
 `PlcPart.write` merkt sich, was zuletzt geschrieben wurde, und schickt nur Unterschiede.
 
-**Fehler bleiben klein:** Passt der Aufbau von `GVL_Sim` nicht zum Simulator (`PlcPart.outdated`), laufen NC-Achsen und einzelne Variablen weiter. Eine Sensorvariable wird beim Suchen einmal mit ihrem eigenen Wert beschrieben. Lehnt die SPS das ab, betrifft es nur diesen Sensor. Zählt in der SPS `nLifeCount` schon weiter, bevor der Simulator zum ersten Mal schreibt, ist dort ein anderer am Werk (`PlcPart.occupied`), und dieser liest nur mit. Reißt eine Verbindung gleich nach dem Aufbau wieder ab, wartet der Thread zwei Sekunden bis zum nächsten Versuch.
+**Fehler bleiben klein:** Passt der Aufbau von `GVL_Sim` nicht zum Simulator (`PlcPart.outdated`), laufen NC-Achsen und einzelne Variablen weiter. Die Variable eines Sensors oder einer Endlage (`Obj.outputs`) wird beim Suchen einmal mit ihrem eigenen Wert beschrieben. Lehnt die SPS das ab, betrifft es nur dieses Objekt. Eine Variable, die schon eine Achse steuert, beschreibt der Simulator nie, sonst ginge der Befehl der SPS verloren. Zählt in der SPS `nLifeCount` schon weiter, bevor der Simulator zum ersten Mal schreibt, ist dort ein anderer am Werk (`PlcPart.occupied`), und dieser liest nur mit. Reißt eine Verbindung gleich nach dem Aufbau wieder ab, wartet der Thread zwei Sekunden bis zum nächsten Versuch.
 
 **`fakeplc.py`** ist die Gegenseite: ein TCP-Server, der dieselben Anfragen beantwortet wie TwinCAT. Demo und Tests laufen dadurch durch denselben Code wie der echte Betrieb.
 
@@ -323,7 +324,8 @@ Kommt ein Browser nicht mit, werden alte Bilder verworfen und durch ein vollstä
 
 | Bereich | Adressen |
 |---|---|
-| Projekte | `projects`, `projects/{name}/open`, `projects/{name}/copy`, `demo/{kind}` |
+| Projekte | `projects`, `projects/{name}`, `projects/{name}/open`, `projects/{name}/copy`, `demo/{kind}` |
+| Projekt als Datei | `projects/{name}/file` zum Speichern, `projects/file` zum Laden |
 | Vorlagen | `templates`, `templates/{kind}/sketch` |
 | Objekte | `objects`, `objects/template`, `objects/asset`, `objects/{id}`, dazu `…/duplicate`, `…/split`, `…/origin`, `…/template`, `…/pose` |
 | Szene | `scene`, `undo`, `redo` |
@@ -331,7 +333,7 @@ Kommt ein Browser nicht mit, werden alte Bilder verworfen und durch ein vollstä
 | Betrieb | `live`, `reset`, `ads/axes`, `ads/symbols`, `ads/reconnect`, `plc/E_SimObj.TcDUT` |
 | Aufzeichnung | `recording`, `recordings`, `recordings/{name}`, `recordings/{name}/frames` |
 
-Eine Ablehnung hat den Code 400 und einen deutschen Text, den die Oberfläche unverändert anzeigt. Der Server nimmt nur Anfragen von der eigenen Seite an, und ohne `--host` nur vom eigenen Rechner.
+Eine Ablehnung hat den Code 400 und einen deutschen Text, den die Oberfläche unverändert anzeigt. Lässt sich etwas nicht speichern, ist es der Code 500. Der Server nimmt nur Anfragen von der eigenen Seite an, und ohne `--host` nur vom eigenen Rechner.
 
 ### Dateien eines Projekts
 
@@ -341,6 +343,8 @@ Eine Ablehnung hat den Code 400 und einen deutschen Text, den die Oberfläche un
 | `assets/<id>.glb`, `<id>.json` | importierte oder erzeugte Geometrie |
 | `recordings/<Zeit>.rec` | die Bilder, jedes mit 4 Byte Länge davor |
 | `recordings/<Zeit>.json` | die Auswertung dazu |
+
+**Als Datei** ist ein Projekt ein gewöhnliches ZIP-Archiv mit `project.json` und den benutzten Dateien aus `assets/`. Beim Laden prüft `unpack` alles in einem eigenen Ordner, bevor daraus ein Projekt wird: Aufbau, Regeln und ob jeder Körper da ist. Andere Dateien im Archiv bleiben unbeachtet.
 
 ## 12. Eine Kinematik ergänzen
 
@@ -421,11 +425,12 @@ Alle allgemeinen Prüfungen gelten für neue Typen von selbst, zum Beispiel ob G
 | Neue Variable in `GVL_Sim` | `plcif.py` und `plc/Sim` gemeinsam, `VERSION` auf beiden Seiten hochzählen, `state_for_plc` oder `PlcPart.read` | `test_plc.py` vergleicht beide Seiten |
 | Neue Fähigkeit eines Objekts | Feld in `model.py`, Verhalten in `sim.py`, Typ in `types.ts`, Abschnitt in `Inspector.tsx` | `test_sim.py` |
 | Neue Fehlernummer | `ERR_…` in `plcif.py`, Text in `kinds.ts`, Tabelle in [`04_sps.md`](04_sps.md) §2 | |
+| Neue Meldung | `_event` in `sim.py`, Text in `Events.tsx`, eine Warnung auch in `kinds.ts` | `test_sim.py` |
 | Genauigkeit der Kollisionsprüfung | `TOLERANCE` in `contact.py` | `test_contact.py` |
 | Bildrate, Verzögerung im Browser | `FRAME_TIME` in `engine.py`, `DELAY` in `motion.ts` | |
-| Texte der Oberfläche | `components/`, Meldungen des Servers in `editor.py`, `ads.py` und `project.py` | |
+| Texte der Oberfläche | `components/`, Meldungen des Servers in `editor.py`, `ads.py`, `project.py` und `archive.py` | |
 | Ein Beispiel ändern | Aufbau und nachgebildeter Ablauf in `demo/cell.py` oder `demo/transfer.py`, SPS-Programm in `plc/Demo` oder `plc/LinksRechts` | `test_demo.py`, `test_plc.py` |
-| Neues Beispiel | Modul in `demo/` wie `transfer.py`, Eintrag in `DEMOS`, Angebot in `Dialogs.tsx`, Ordner in `FOLDERS` von `test_plc.py` | `test_demo.py`, `test_plc.py` |
+| Neues Beispiel | Modul in `demo/` wie `transfer.py`, Eintrag in `DEMOS`, Angebot in `Projects.tsx`, Ordner in `FOLDERS` von `test_plc.py` | `test_demo.py`, `test_plc.py` |
 | Neue Eigenschaft der Kamera | `Camera` in `model.py`, Wirkung in `camera/render.py`, Eingabe in `CameraSection.tsx` und `types.ts` | `test_camera.py` |
 | Licht und Güte der Kamerabilder | `SUN`, `SAMPLES`, `SHADOW` und das Programm `_LIGHT` in `camera/render.py` | `test_camera.py` |
 
@@ -450,7 +455,7 @@ npm run dev                            # Oberfläche mit sofortiger Aktualisieru
 | `test_sim.py`, `test_contact.py`, `test_frames.py` | Rechenkern |
 | `test_engine.py` | Takt und Aufzeichnung |
 | `test_kinematics.py`, `test_mechanism.py` | Kinematiken: Gleichungen aus dem Handbuch, dazu allgemeine Regeln für jeden Typ |
-| `test_editor.py`, `test_cad.py`, `test_server.py` | Aufbau, Import, Webserver |
+| `test_editor.py`, `test_project.py`, `test_cad.py`, `test_server.py` | Aufbau, Projekte und ihre Dateien, Import, Webserver |
 | `test_ads.py`, `test_demo.py` | Verbindung und Beispiele gegen `fakeplc.py`, über echtes TCP |
 | `test_camera.py` | Kameras: Abbildung, Schatten, HTTP, RTSP und der ganze Prozess. Braucht OpenGL, eine Grafikkarte ist nicht nötig |
 | `test_plc.py` | Dateien in `plc/`: Format, Speicherlayout, Funktionen und beide Beispielprogramme. Ausgeführt von einem kleinen ST-Interpreter in `tests/st.py` |

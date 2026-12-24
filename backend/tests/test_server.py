@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from test_ads import wait
 from test_cad import binary_stl, cube_triangles
 
-from prodsim import ads
+from prodsim import ads, plcif
 from prodsim.fakeplc import Nc, NcAxis, Plc, Runtime
 from prodsim.motion import ATTACHED, DETECT, EXISTS, MOUNT_OK, decode
 from prodsim.project import Workspace
@@ -90,13 +90,107 @@ def patch(client, oid, **changes):
     assert r.status_code == 200, r.text
 
 
+def projects(client):
+    """Names of all projects, the newest first."""
+    found = client.get("/api/projects").json()["projects"]
+    assert all(time.time() - p["saved"] < 60 for p in found)
+    return [p["name"] for p in found]
+
+
 def test_projects(client):
-    assert client.get("/api/projects").json()["projects"] == ["Zelle"]
+    assert projects(client) == ["Zelle"]
     assert client.post("/api/projects", json={"name": "Zelle"}).status_code == 400
     assert client.post("/api/projects", json={"name": "Neu"}).status_code == 200
     assert client.post("/api/projects/Neu/copy", json={"name": "Kopie"}).status_code == 200
     assert client.post("/api/projects/fehlt/open").status_code == 400
-    assert set(client.get("/api/projects").json()["projects"]) == {"Zelle", "Neu", "Kopie"}
+    assert projects(client) == ["Kopie", "Neu", "Zelle"]
+
+
+def test_project_file_over_http(client, browser):
+    """Save the cell as a file and load it again later."""
+    oid = template(client, "box", pose={"x": 5})
+    client.patch(f"/api/objects/{oid}", json={"name": "Zuführung"})
+    client.post("/api/projects/Zelle/copy", json={"name": "Zelle Süd"})
+    file = client.get("/api/projects/Zelle Süd/file")
+    assert file.headers["content-disposition"] == "attachment; filename*=UTF-8''Zelle%20S%C3%BCd.zip"
+    patch(client, oid, pose={"x": 7})  # goes on after that
+
+    r = client.post("/api/projects/file", params={"name": "Zelle Süd.zip"}, content=file.content)
+    assert (r.status_code, r.json()) == (200, "Zelle Süd 2")
+    browser.until(lambda b: b.messages["scene"]["project"] == "Zelle Süd 2" and b.x(oid) == 5)
+    assert browser.messages["scene"]["scene"]["objects"][0]["name"] == "Zuführung"
+
+    # another file changes nothing
+    r = client.post("/api/projects/file", params={"name": "Foto.zip"}, content=b"abc")
+    assert (r.status_code, r.json()["detail"]) == (
+        400,
+        "Foto.zip ist beschädigt oder keine Projektdatei des Simulators",
+    )
+    assert projects(client) == ["Zelle Süd 2", "Zelle Süd", "Zelle"]
+    assert client.app.state.sim.editor.project.name == "Zelle Süd 2"
+    assert client.get("/api/projects/fehlt/file").status_code == 400
+
+
+def test_rename_a_project(client, browser):
+    oid = template(client, "box", pose={"x": 5})
+    client.post("/api/projects", json={"name": "Andere"})
+    assert client.patch("/api/projects/Zelle", json={"name": "Andere"}).status_code == 400
+    assert client.patch("/api/projects/Zelle", json={"name": "Linie 1"}).status_code == 200
+    assert projects(client) == ["Andere", "Linie 1"]
+    assert client.app.state.sim.editor.project.name == "Andere"
+
+    # the open one stays open, also in live mode
+    client.post("/api/projects/Linie 1/open")
+    client.post("/api/live", json={"on": True})
+    client.post("/api/recording", json={"on": True})
+    r = client.patch("/api/projects/Linie 1", json={"name": "Linie 2"})
+    assert (r.status_code, "zuerst die Aufnahme beenden" in r.json()["detail"]) == (400, True)
+    name = client.post("/api/recording", json={"on": False}).json()
+    assert client.patch("/api/projects/Linie 1", json={"name": "Linie 2"}).status_code == 200
+    browser.until(lambda b: b.messages["scene"]["project"] == "Linie 2" and b.messages["status"]["live"])
+    assert [r["name"] for r in client.get("/api/recordings").json()] == [name]
+    client.post("/api/live", json={"on": False})
+    patch(client, oid, pose={"x": 7})
+    client.post("/api/projects/Andere/open")
+    client.post("/api/projects/Linie 2/open")
+    browser.until(lambda b: b.x(oid) == 7)
+
+
+def test_delete_a_project(client, browser):
+    oid = template(client, "box", pose={"x": 5})
+    client.post("/api/projects/Zelle/copy", json={"name": "Kopie"})
+    assert client.delete("/api/projects/fehlt").status_code == 400
+    assert client.delete("/api/projects/Zelle").json().endswith("Papierkorb/Zelle")
+    assert projects(client) == ["Kopie"]
+    browser.until(lambda b: b.messages["scene"]["project"] == "Kopie" and b.x(oid) == 5)
+
+    # the open one, while it runs
+    client.post("/api/live", json={"on": True})
+    client.post("/api/recording", json={"on": True})
+    assert client.delete("/api/projects/Kopie").status_code == 200
+    browser.until(lambda b: b.messages["scene"]["project"] is None and not b.objects)
+    browser.until(lambda b: not b.messages["status"]["live"] and not b.messages["status"]["recording"])
+    assert projects(client) == []
+    r = client.post("/api/objects/template", json={"kind": "box", "params": {}})
+    assert (r.status_code, r.json()["detail"]) == (400, "Es ist kein Projekt geöffnet")
+    assert client.post("/api/projects", json={"name": "Zelle"}).status_code == 200
+
+
+def test_disk_is_full(client, browser, monkeypatch):
+    oid = template(client, "box", pose={"x": 5})
+    browser.until(lambda b: b.x(oid) == 5)
+
+    def full(*_):
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as m:
+        m.setattr("prodsim.project.os.replace", full)
+        r = client.patch(f"/api/objects/{oid}", json={"pose": {"x": 7}})
+    assert (r.status_code, r.json()["detail"]) == (
+        500,
+        "Lesen oder Speichern ist nicht möglich: No space left on device",
+    )
+    assert client.get(f"/api/objects/{oid}/pose").json()["x"] == 5  # not done, so nothing is lost later
 
 
 def test_templates_describe_their_parameters(client):
@@ -313,6 +407,27 @@ def test_twincat_moves_the_scene(client, browser, twincat, tmp_path):
     assert [r["name"] for r in client.get("/api/recordings").json()] == [name]
     assert client.delete(f"/api/recordings/{name}").status_code == 200
     assert client.get("/api/recordings").json() == []
+
+
+def test_ends_of_an_axis_with_twincat(client, browser, twincat):
+    """The limit switch goes into the variable of the machine, leaving the range is reported."""
+    axis, plc = twincat
+    carriage = template(client, "linear", {"stroke": 100}) + 1
+    patch(client, carriage, axis={"link": {"name": "Förderer"}, "at_max": "MAIN.bLight"})
+    client.patch("/api/scene", json={"ads": {"enabled": True, "ip": IP}})
+    client.post("/api/live", json={"on": True})
+    o = plc.obj[carriage - 1]
+    wait(lambda: o["bExists"] and plc.ctrl.bLive and not plc["MAIN.bLight"])
+    axis.actual = 99.8
+    wait(lambda: plc["MAIN.bLight"])
+    assert o["nError"] == 0
+    axis.actual = 112.0
+    wait(lambda: o["nError"] == plcif.ERR_RANGE and plc["MAIN.bLight"])
+    browser.until(lambda b: b.x(carriage) == 112 and int(b.objects[carriage]["error"]) == plcif.ERR_RANGE)
+    axis.actual = 40.0
+    wait(lambda: o["nError"] == 0 and not plc["MAIN.bLight"])
+    browser.until(lambda b: b.x(carriage) == 40)
+    assert [e for e in browser.events if e[0] in ("below", "above")] == [["above", carriage, 0]]
 
 
 def test_choices_for_links(client, browser, twincat):

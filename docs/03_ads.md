@@ -134,6 +134,12 @@ Für Achsen ohne NC, zum Beispiel pneumatische Greifer: **SPS-Variablen** wähle
 
 Beim Parallelgreifer bedeutet 0 offen und 1 geschlossen. Der Hub steht schon im Faktor, die Schließgeschwindigkeit unter **Tempo**. Ob der Greifer angekommen ist, meldet `bInPos` des Fingers.
 
+**Endlagen zurückmelden:** Hat der echte Greifer Endschalter, wertet das SPS-Programm sie schon aus. Trage ihre Variablen beim Greifer unter **Endlage offen in BOOL schreiben** und **Endlage geschlossen in BOOL schreiben** ein, etwa `GVL_IO.bGreiferIstZu`. Der Simulator schreibt sie wie die Endschalter, das Programm bleibt unverändert. Bei Zylindern und anderen Achsen stehen die beiden Felder in der Achse unter **Endlagen an die SPS melden**.
+
+- TRUE gilt ab 0,5 mm oder 0,5° vor dem Ende.
+- Jede Endlage braucht eine eigene Variable, also nicht die, mit der die SPS den Greifer schließt.
+- Der Simulator kennt keine Kräfte. Die Finger fahren auch mit einem Teil bis zum eingestellten Hub, und „geschlossen“ kommt. Am echten Greifer hält das Teil sie womöglich vorher auf. Ob ein Teil da ist, meldet ein Bereichssensor am TCP, siehe [`02_bedienung.md`](02_bedienung.md) §8.
+
 ## 7. Wenn die Route nicht zustande kommt
 
 | Weg | Aufwand | Bemerkung |

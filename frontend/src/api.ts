@@ -1,6 +1,6 @@
 import type { Params, Pose, Recording, RecordingInfo, Sketch, Template } from "./types";
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const raw = body instanceof Blob;
   const response = await fetch(`/api/${path}`, {
     method,
@@ -16,7 +16,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       .catch(() => null);
     throw new Error(typeof detail === "string" ? detail : `Fehler ${response.status} bei ${path}`);
   }
-  return response.json() as Promise<T>;
+  return response;
+}
+
+const request = async <T>(method: string, path: string, body?: unknown): Promise<T> =>
+  (await send(method, path, body)).json();
+
+export interface ProjectInfo {
+  name: string;
+  saved: number; // seconds since 1970
 }
 
 export interface ImportResult {
@@ -30,10 +38,16 @@ const post = <T = null>(path: string, body: unknown = {}) => request<T>("POST", 
 const project = (name: string) => `projects/${encodeURIComponent(name)}`;
 
 export const api = {
-  projects: () => request<{ projects: string[]; folder: string }>("GET", "projects"),
+  projects: () => request<{ projects: ProjectInfo[]; folder: string }>("GET", "projects"),
   createProject: (name: string) => post("projects", { name }),
   openProject: (name: string) => post(`${project(name)}/open`),
   copyProject: (source: string, name: string) => post(`${project(source)}/copy`, { name }),
+  renameProject: (old: string, name: string) => request<null>("PATCH", project(old), { name }),
+  /** Move it to the trash, the answer is its new place. */
+  deleteProject: (name: string) => request<string>("DELETE", project(name)),
+  projectFile: async (name: string) => (await send("GET", `${project(name)}/file`)).blob(),
+  /** Open a project from a file, the answer is its name. */
+  loadProject: (file: File) => post<string>(`projects/file?name=${encodeURIComponent(file.name)}`, file),
   openDemo: (kind: string) => post(`demo/${kind}`),
   templates: () => request<Template[]>("GET", "templates"),
   /** Drawing with these dimensions, fails with a text if they do not fit together. */

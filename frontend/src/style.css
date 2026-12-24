@@ -457,6 +457,15 @@ input[type="color"] {
   padding: 1px 18px;
 }
 
+.saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .badge {
   min-width: 18px;
   padding: 0 5px;
@@ -1168,6 +1177,10 @@ dialog.wide {
   width: 864px; /* two columns of dimensions next to the sketch */
 }
 
+dialog:has(.projects) {
+  width: 600px;
+}
+
 dialog[open] {
   display: flex;
   flex-direction: column;
@@ -1251,7 +1264,15 @@ dialog fieldset {
 
 .projects .text {
   flex: 1;
+  min-width: 0;
   padding: 8px 10px;
+}
+
+.projects .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .projects .current .text {
@@ -1259,7 +1280,23 @@ dialog fieldset {
 }
 
 .projects .muted {
+  font-size: 12px;
   font-weight: 400;
+  white-space: nowrap;
+}
+
+.projects .danger {
+  margin-right: 6px;
+}
+
+dialog .file {
+  display: grid;
+  gap: 8px;
+}
+
+dialog .file > div {
+  display: flex;
+  gap: 8px;
 }
 
 .line {
@@ -1325,8 +1362,12 @@ dialog fieldset {
 .toasts {
   position: fixed;
   z-index: 20;
-  right: 16px;
-  bottom: 16px;
+  inset: auto 16px 16px auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
   display: grid;
   justify-items: end;
   gap: 8px;
@@ -1415,12 +1456,11 @@ dialog fieldset {
   color: var(--muted);
 }
 
-.events .collision > .icon,
-.events .unreachable > .icon {
+.events .warning > .icon {
   color: var(--crash);
 }
 
-.events .collision .text {
+.events .warning .text {
   font-weight: 600;
 }
 

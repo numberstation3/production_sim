@@ -33,7 +33,7 @@ Jedes Objekt steht unter seiner Nummer in `GVL_Sim.aObj`. Die Nummer zeigt der S
 | `nCount` | Zahl der angehängten Teile, bei Magazinen die noch vorhandenen |
 | `bMountOk`, `fMountDev` | Montageprüfung: sitzt richtig, Abstand vom Sollplatz in mm |
 | `bCollision` | Berührt gerade etwas |
-| `nError` | 1 = `AttachedTo` gibt es nicht, 2 = die Kette würde sich zum Kreis schließen, 3 = Achsstellung mit den Maßen der Kinematik nicht möglich (an ihrem ersten Objekt und am Flansch) |
+| `nError` | 1 = `AttachedTo` gibt es nicht, 2 = die Kette würde sich zum Kreis schließen, 3 = Achsstellung mit den Maßen der Kinematik nicht möglich (an ihrem ersten Objekt und am Flansch), 4 = Achse unter ihrem Minimum oder über ihrem Maximum |
 | `sName` | Name im Simulator |
 
 **Befehle an ein Objekt** (schreibt die SPS):

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from helpers import Cell
+from helpers import PROBLEMS, Cell
 from st import Plc, Record, Routine, StError, layout
 
 from prodsim import fakeplc, frames, plcif
@@ -311,7 +311,7 @@ def test_demo_program(project):
     run = Cell(project, scene, PlcProgram(scene))
     main = run.program.main
     run.run(30, lambda c: main["nPassed"] == 2)
-    assert [e for e in run.events if e[0] == "collision"] == []
+    assert [e for e in run.events if e[0] in PROBLEMS] == []
     assert main["nDevices"] == 2
     attached = [e[1:] for e in run.events if e[0] == "attach" and e[2] != "Greifer"]
     assert attached[4:8] == [
@@ -328,7 +328,7 @@ def test_demo_program_with_one_part_each(tmp_path):
     scene = one_part_each(project)
     run = Cell(project, scene, PlcProgram(scene, every=3))
     run.run(35, lambda c: c.program.main["nPassed"] == 2)
-    assert [e for e in run.events if e[0] == "collision"] == []
+    assert [e for e in run.events if e[0] in PROBLEMS] == []
 
 
 def test_demo_program_starts_again(project):
@@ -397,4 +397,4 @@ def test_transfer_program(tmp_path, every):
     assert all(np.allclose(s.world, before[name]) for name, s in parts().items())
     run.events = []
     run.run(5, lambda c: ("attach", "Netzteil 1", transfer.RIGHT) in c.events)
-    assert [e for e in run.events if e[0] == "collision"] == []
+    assert [e for e in run.events if e[0] in PROBLEMS] == []

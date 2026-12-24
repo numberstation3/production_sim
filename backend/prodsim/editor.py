@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import time
 from collections.abc import Callable, Iterable
 from typing import Any
@@ -20,7 +19,7 @@ from . import frames
 from .camera import lens
 from .mechanism import mechanisms
 from .model import WORLD, Geometry, Obj, Pose, Scene, TemplateUse
-from .project import Project
+from .project import Project, free_name
 from .templates import GENERATED, TEMPLATES, Built, Machine, Unreachable
 
 STEPS = 200  # undo steps
@@ -47,32 +46,34 @@ class Editor:
         _drive(scene)
         _ports(scene)
         check(scene)
-        now = time.monotonic()
+        now, old = time.monotonic(), self._set(scene)
         if not (what and self.undo_stack and what == self._last[0] and now - self._last[1] < ONE_STEP):
-            self.undo_stack = [*self.undo_stack[1 - STEPS :], self.scene]
+            self.undo_stack = [*self.undo_stack[1 - STEPS :], old]
         self._last = (what, now)
         self.redo_stack = []
-        self._set(scene)
         return result
 
     def undo(self) -> None:
         if self.undo_stack:
-            self.redo_stack.append(self.scene)
+            self.redo_stack.append(self._set(self.undo_stack[-1]))
+            self.undo_stack.pop()
             self._last = ("", 0.0)
-            self._set(self.undo_stack.pop())
 
     def redo(self) -> None:
         if self.redo_stack:
-            self.undo_stack.append(self.scene)
-            self._set(self.redo_stack.pop())
+            self.undo_stack.append(self._set(self.redo_stack[-1]))
+            self.redo_stack.pop()
 
-    def _set(self, scene: Scene) -> None:
+    def _set(self, scene: Scene) -> Scene:
+        """Save another scene and take it over; returns the one before. What cannot be saved is not done."""
+        old = self.scene
         # numbers stay used after an undo, the PLC program may know them already
-        scene.next_id = max(scene.next_id, self.scene.next_id)
-        parts = {o.id for o in self.scene.objects if o.stock_of}
-        scene.spare = sorted({*self.scene.spare, *scene.spare, *parts} - {o.id for o in scene.objects})
-        self.scene = scene
+        scene.next_id = max(scene.next_id, old.next_id)
+        parts = {o.id for o in old.objects if o.stock_of}
+        scene.spare = sorted({*old.spare, *scene.spare, *parts} - {o.id for o in scene.objects})
         self.project.save(scene)
+        self.scene = scene
+        return old
 
     # ---------------------------------------------------------------- objects
 
@@ -307,8 +308,11 @@ class Editor:
                         o.ptype = c.ptype = o.name  # equal parts
                 if c.template:
                     c.template.ids = [number.get(i, i) for i in c.template.ids]
+                # only one object can write a variable
                 if c.sensor:
-                    c.sensor.symbol = ""  # only one sensor can write a variable
+                    c.sensor.symbol = ""
+                if c.axis:
+                    c.axis.at_min = c.axis.at_max = ""
                 if c.camera:
                     c.camera.port = 0  # a free one
                 scene.objects.append(c)
@@ -402,15 +406,8 @@ def _new_id(scene: Scene, stock: bool = False) -> int:
 
 
 def _free_name(scene: Scene, name: str) -> str:
-    """The name itself, or with the next free number."""
     used = {o.name for o in scene.objects}
-    if name not in used:
-        return name
-    base = re.sub(r"[ _]\d+$", "", name)
-    k = 2
-    while f"{base} {k}" in used:
-        k += 1
-    return f"{base} {k}"
+    return free_name(name, used.__contains__)
 
 
 def _rename_type(scene: Scene, old: str, new: str) -> None:

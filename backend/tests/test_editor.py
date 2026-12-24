@@ -150,6 +150,20 @@ def test_duplicate_a_kinematic(ed):
     assert ed.scene.get(below(ed.scene, a)[1]).axis.max == 600
 
 
+def test_a_copy_does_not_write_the_same_variables(ed):
+    gripper = add(ed, "gripper")
+    finger = ed.scene.get(gripper).template.ids[1]
+    ed.patch(
+        finger, {"axis": {"link": {"name": "Greifer"}, "at_min": "MAIN.bOpen", "at_max": "MAIN.bClosed"}}
+    )
+    ed.change_template(gripper, {"stroke": 15})  # what the user has entered stays
+    axis = ed.scene.get(finger).axis
+    assert (axis.max, axis.at_min, axis.at_max) == (15, "MAIN.bOpen", "MAIN.bClosed")
+    copy = ed.duplicate(gripper)
+    finger = ed.scene.get(copy).template.ids[1]
+    assert ed.scene.get(finger).axis == axis.model_copy(update={"at_min": "", "at_max": ""})
+
+
 def test_patch_several_objects_in_one_step(ed):
     """The links of all axes of a robot are entered at once."""
     a = add(ed, "robot")

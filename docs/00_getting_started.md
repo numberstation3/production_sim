@@ -56,6 +56,8 @@ production_sim/
     └─ recordings/     Aufzeichnungen
 ```
 
+Gelöschte Projekte liegen in `projects/Papierkorb`.
+
 ## 4. Voraussetzungen
 
 | Für | Was |
@@ -105,7 +107,7 @@ Am Ende steht ein Roboter mit Greifer auf einem Tisch und bewegt ein Teil. Das g
 
 Der Quader hängt am Greifer, obwohl er ihn nicht berührt. Das ist Absicht: Beim Anhängen bleibt ein Teil genau dort, wo es ist. Im echten Ablauf fährt die SPS den Greifer vorher an das Teil.
 
-Mit **Bearbeiten** steht alles wieder so da, wie du es aufgebaut hast. Jede Änderung am Aufbau ist sofort gespeichert, **Strg+Z** macht sie rückgängig.
+Mit **Bearbeiten** steht alles wieder so da, wie du es aufgebaut hast. Jede Änderung am Aufbau ist sofort gespeichert, **Strg+Z** macht sie rückgängig. Später öffnest du die Zelle mit einem Klick auf den Projektnamen wieder. Dort lässt sie sich auch als Datei speichern und laden, siehe [`02_bedienung.md`](02_bedienung.md) §3.
 
 ## 7. Schritt 3: Mit TwinCAT verbinden
 
@@ -132,6 +134,8 @@ Die Dateien aus `plc/Sim` in das SPS-Projekt übernehmen und `FB_SimLink` aufruf
 | Ein Teil hängt schief am Greifer | Beim Anhängen bleibt es genau dort, wo es in diesem Moment ist. Die SPS hat angehängt, bevor der Roboter am Ziel war |
 | Magazin füllt sich nicht nach | Alle Teile sind verbraucht. Sie kommen erst zurück, wenn eine Teilesenke oder `bRemove` sie aus der Szene nimmt |
 | Kollisionen an Stellen, die sich berühren sollen | In **Meldungen** bei der Kollision **Berührung erlauben** wählen |
+| Meldung, dass eine Achse ihr Maximum überschreitet | Der Bereich aus der Vorlage ist nur ein Richtwert. Die echten Grenzen in den Eigenschaften der Achse eintragen. Stimmen sie schon, fährt das Programm zu weit |
+| Ein Projekt ist nach dem Löschen doch noch nötig | Es liegt in `projects/Papierkorb`. Seinen Ordner zurück nach `projects/` schieben |
 | Port 8000 ist belegt | Oft läuft schon ein Simulator, dann genügt http://localhost:8000. Sonst `./start.sh --port 8010` |
 
 ## 10. Begriffe

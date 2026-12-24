@@ -11,7 +11,7 @@
 
 **Bearbeiten** und **Live** sind zwei getrennte Zustände:
 
-- Unter **Bearbeiten** baust du die Zelle auf. Jede Änderung wird sofort gespeichert.
+- Unter **Bearbeiten** baust du die Zelle auf. Jede Änderung wird sofort gespeichert, siehe §3.
 - Im **Live**-Betrieb folgen die Achsen TwinCAT, und die SPS bewegt die Teile. Der Aufbau ist gesperrt. Beim Zurückschalten steht die Zelle wieder so da, wie du sie aufgebaut hast.
 
 ## 2. Maus und Tasten
@@ -32,14 +32,35 @@
 | `Strg+Z` / `Strg+Y` | Rückgängig / Wiederholen |
 | `Strg+D` | Verdoppeln, mit allem, was daran befestigt ist |
 | `Entf` | Löschen, mit allem, was daran befestigt ist |
+| `Strg+S` | nicht nötig. Es erscheint nur der Hinweis, dass alles gespeichert ist |
 | `Leertaste` | Aufzeichnung abspielen und anhalten |
 | `Esc` | Aktion abbrechen, sonst Auswahl aufheben |
 
 Zahlenfelder rechnen kleine Ausdrücke aus, zum Beispiel `120+35/2`. Die Pfeiltasten ändern den Wert um 1, mit der Umschalttaste um 10, mit Alt um 0,1.
 
-## 3. Projekte
+## 3. Projekte speichern und laden
 
-Ein Klick auf den Projektnamen öffnet die Liste: öffnen, neu anlegen, kopieren. Unter **Beispiele** starten zwei fertige Projekte ohne TwinCAT, die Demo-Zelle und „Links nach rechts“ ([`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md)). Jedes Projekt ist ein Ordner unter `projects/` und lässt sich als Ganzes weitergeben. Kopien enthalten keine Aufzeichnungen.
+**Speichern geschieht von selbst.** Jede Änderung steht sofort im Projekt, oben neben dem Namen steht **gespeichert**. Beim nächsten Start öffnet sich das zuletzt geänderte Projekt. Kann eine Änderung nicht gespeichert werden, zum Beispiel weil die Festplatte voll ist, erscheint eine Meldung, und die Änderung gilt nicht.
+
+Ein Klick auf den Projektnamen oben links öffnet das Fenster **Projekte**:
+
+![Das Fenster Projekte](bilder/projekte.png)
+
+| Knopf | Wirkung |
+|---|---|
+| Name in der Liste | öffnet das Projekt, wie es zuletzt war |
+| Stift | anderer Name, auch für das geöffnete Projekt |
+| Kopie | zweites Projekt mit demselben Aufbau, zum Beispiel für eine Variante |
+| Papierkorb | legt das Projekt in den Ordner `projects/Papierkorb` |
+| **Anlegen** | neues, leeres Projekt |
+| **Als Datei speichern** | der jetzige Stand des geöffneten Projekts als eine ZIP-Datei, zum Sichern oder Weitergeben |
+| **Aus Datei laden** | macht aus einer solchen Datei ein neues Projekt und öffnet es. Die Datei lässt sich auch in die Ansicht ziehen |
+| **Starten** unter **Beispiele** | zwei fertige Projekte ohne TwinCAT, die Demo-Zelle und „Links nach rechts“ ([`10_beispiel_links_rechts.md`](10_beispiel_links_rechts.md)) |
+
+- **Laden ersetzt nie ein vorhandenes Projekt.** Das neue heißt wie die Datei, bei Bedarf mit einer Nummer dahinter.
+- Die Datei enthält Aufbau, CAD-Teile und Einstellungen, auch die Adresse deines TwinCAT-Rechners. Auf einem anderen Rechner stellst du dort zuerst die Verbindung ein.
+- Kopien und Dateien enthalten keine Aufzeichnungen.
+- Jedes Projekt ist ein Ordner unter `projects/`. Ein gelöschtes kommt zurück, wenn du seinen Ordner aus `Papierkorb` wieder nach `projects/` schiebst. Endgültig weg ist es erst, wenn du es dort löschst.
 
 ## 4. Objekte einfügen
 
@@ -58,7 +79,13 @@ Ein Klick auf den Projektnamen öffnet die Liste: öffnen, neu anlegen, kopieren
 
 Die Maße von Kinematiken und Tischen lassen sich später unter **Maße** ändern.
 
-**Wo ein neues Objekt steht:** auf einem freien Platz in der Bildmitte. Steht dort schon etwas, zum Beispiel ein Tisch, dann steht es darauf und ist daran befestigt. Ein Parallelgreifer kommt gleich an den Flansch, wenn ein Roboter ohne Greifer ausgewählt ist oder es nur einen solchen Roboter gibt. Eine Kamera hängt über dem ausgewählten Objekt oder sitzt am ausgewählten Roboter.
+**Wo ein neues Objekt steht:** auf einem freien Platz in der Bildmitte. Steht dort schon etwas, zum Beispiel ein Tisch, dann steht es darauf und ist daran befestigt. Diese Vorlagen kommen gleich an ihren Platz:
+
+| Vorlage | Platz |
+|---|---|
+| Parallelgreifer | am Flansch, wenn ein Roboter ohne Greifer ausgewählt ist oder es nur einen solchen Roboter gibt |
+| Lichtschranke, Bereichssensor | am TCP des ausgewählten Greifers oder am ausgewählten Koordinatensystem, zum Beispiel einem Flansch |
+| Kamera | über dem ausgewählten Objekt oder am ausgewählten Roboter |
 
 **STEP und STL:** Datei in die Ansicht ziehen oder **STEP / STL** drücken.
 
@@ -100,9 +127,17 @@ Vorlagen bringen ihre Achsen mit. Jedes andere Objekt wird über **Funktion hinz
 | Istposition | aus: Der Simulator folgt der Sollposition der NC |
 | Faktor, Versatz | Position = Faktor × Wert + Versatz. Faktor −1 kehrt den Drehsinn um |
 | Tempo | nur bei SPS-Variablen: so schnell fährt die Achse zum neuen Wert. Damit wird aus einem BOOL ein Zylinder, der Zeit braucht |
-| Minimum, Maximum | Bereich des Schiebers. Werte aus TwinCAT werden nicht begrenzt |
+| Minimum, Maximum | Bereich der echten Achse. Der Schieber bleibt darin, Werte aus TwinCAT werden geprüft, siehe unten |
+| Endlagen an die SPS melden | Zwei BOOL-Variablen, die am Minimum und am Maximum TRUE sind, wie bei Endschaltern. Beim Greifer stehen sie unter **Verknüpfung mit TwinCAT**, siehe [`03_ads.md`](03_ads.md) §6 |
 
 Bei Robotern, Linearachsen, Rundtischen und Greifern stehen alle Verknüpfungen zusammen unter **Verknüpfung mit TwinCAT**. Bei Robotern genügt es, A1 auszuwählen und **Übrige Achsen fortzählen** zu drücken. Mehr dazu in [`03_ads.md`](03_ads.md) §5.
+
+**Achse außerhalb ihres Bereichs:** Kommt aus TwinCAT ein Wert unter dem Minimum oder über dem Maximum, fährt die Achse trotzdem dorthin. Der Simulator meldet es aber:
+
+- Unter **Meldungen** steht einmal, welche Achse welchen Wert verlassen hat.
+- Solange sie draußen ist, steht im Baum ein Warnzeichen und in der SPS `nError = 4`.
+
+Die Bereiche der Vorlagen sind nur Richtwerte, bei Drehachsen meist ±180°. Trage bei jeder Achse die Grenzen aus dem Datenblatt ein, dann zeigt schon der Simulator, ob ein Ablauf an der echten Maschine möglich ist.
 
 **Kinematiken:** Unter **Achsen von Hand bewegen** stehen alle Motoren mit Schiebern, darunter **Flansch im MCS**. Das ist die kartesische Position, die auch TwinCAT rechnet.
 
@@ -133,7 +168,7 @@ Mit **automatisch nachfüllen** kommt nach dem letzten Teil und der Wartezeit ei
 - **reagiert auf** beschränkt den Sensor auf bestimmte Teiletypen. Ohne Auswahl erkennt er jeden Körper, auch einen Tisch.
 - Der Zustand steht in `GVL_Sim.aObj[n].bDetect`. Zusätzlich schreibt der Simulator ihn auf Wunsch in eine beliebige BOOL-Variable der SPS, auch invertiert. So bleibt das SPS-Programm dasselbe wie an der echten Anlage. Jeder Sensor braucht dafür eine eigene Variable, beim Verdoppeln bleibt das Feld in der Kopie leer.
 
-**Welches Teil hält der Greifer?** Ein kleiner Bereichssensor, am `TCP` des Greifers befestigt, meldet die Nummer in `nObject`. Er muss schmaler sein als das gegriffene Teil, sonst sieht er auch die Finger.
+**Welches Teil hält der Greifer?** Den Greifer auswählen und einen **Bereichssensor** einfügen. Er sitzt dann am TCP, ist 10 mm groß und meldet die Nummer des Teils in `nObject`. Er muss schmaler sein als das gegriffene Teil, sonst sieht er auch die Finger.
 
 **Teilesenke:** Sie nimmt ein erkanntes Produkt mit allen angehängten Teilen aus der Szene. Die Teile sind danach frei für die Magazine.
 
@@ -155,7 +190,7 @@ Im Live-Betrieb gilt die Prüfung, sobald das Teil angehängt ist, auch über me
 
 ## 10. Kollisionsprüfung
 
-Sie läuft im Live-Betrieb. Getroffene Körper werden rot, die Kollision steht unter **Meldungen** mit Zeit und beiden Partnern.
+Sie läuft im Live-Betrieb. Getroffene Körper werden rot, die Kollision steht unter **Meldungen** mit Zeit und beiden Partnern. Die Zahl an diesem Knopf zählt alle Warnungen: Kollisionen, unmögliche Stellungen und Achsen außerhalb ihres Bereichs. **nur Warnungen** blendet alles andere aus.
 
 - Berühren ist erlaubt: Erst ab etwa 0,3 mm Überschneidung je Körper gilt es als Kollision.
 - Nicht geprüft werden Körper, die sich nie gegeneinander bewegen, und ein Teil gegen das Objekt, an dem es direkt hängt.

@@ -33,10 +33,14 @@ export interface Axis {
   offset: number;
   min: number | null;
   max: number | null;
+  at_min: string; // BOOL symbols in the PLC, TRUE at this end
+  at_max: string;
   speed: number;
   value: number;
   link: AxisLink | null;
 }
+
+export const unitOf = (axis: Axis) => (axis.type === "rot" ? "°" : "mm");
 
 export interface Sensor {
   type: "beam" | "zone";

@@ -1,17 +1,16 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { added, freePlace, insertTemplate } from "../actions";
+import { useEffect, useState } from "react";
+import { added, freePlace, insertTemplate, selectedFrame } from "../actions";
 import { api, type ImportResult } from "../api";
-import { useLoaded } from "../hooks";
 import { templateIcon } from "../kinds";
 import { ZERO } from "../math";
 import { run, set, toast, useStore } from "../store";
 import { type AdsConfig, type Step, type Template, type Vec3, WORLD } from "../types";
 import { Button, Check, NumberField, Segmented, TextField } from "./fields";
 import { Icon, type IconName } from "./icons";
+import { closeDialog, Modal } from "./Modal";
 import { defaults, ParamForm } from "./ParamForm";
+import { Projects } from "./Projects";
 import { SketchView, Thumbnail, TypeInfo, useSketch } from "./SketchView";
-
-const close = () => set({ dialog: null });
 
 export function Dialogs() {
   const dialog = useStore((s) => s.dialog);
@@ -29,133 +28,6 @@ export function Dialogs() {
     default:
       return null;
   }
-}
-
-function Modal(p: { title: string; icon?: IconName; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => ref.current?.showModal(), []);
-  return (
-    <dialog ref={ref} className={p.wide ? "wide" : ""} onClose={close} aria-label={p.title}>
-      <header>
-        {p.icon && <Icon name={p.icon} size={18} />}
-        <h2>{p.title}</h2>
-        <Button look="quiet" icon="close" title="Schließen (Esc)" onClick={close} />
-      </header>
-      <div className="body">{p.children}</div>
-      {p.footer && <footer>{p.footer}</footer>}
-    </dialog>
-  );
-}
-
-// ------------------------------------------------------------------ projects
-
-const DEMOS = [
-  { kind: "montage", name: "Demo-Zelle", text: "Roboter und Linearachse bauen ein kleines Gerät zusammen." },
-  {
-    kind: "umsetzen",
-    name: "Links nach rechts",
-    text: "Ein Roboter setzt sechs Teile um. Zwei Kameras sehen zu, eine fest und eine am Greifer.",
-  },
-];
-
-function Projects() {
-  const current = useStore((s) => s.project);
-  const { projects, folder } = useLoaded(api.projects, { projects: [], folder: "" }, [current]);
-  const [name, setName] = useState("");
-  const [copyOf, setCopyOf] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-
-  /** All of these open a project, the dialog closes when it worked. what: the example, it takes longer. */
-  const open = async (action: Promise<unknown>, what = "") => {
-    setBusy(what);
-    if ((await run(action)) !== undefined) close();
-    setBusy(null);
-  };
-  const submit = () => {
-    if (name.trim()) open(copyOf ? api.copyProject(copyOf, name) : api.createProject(name));
-  };
-
-  return (
-    <Modal title="Projekte" icon="folder">
-      <fieldset disabled={busy !== null}>
-        {projects.length > 0 && (
-          <ul className="projects">
-            {projects.map((p) => (
-              <li key={p} className={p === current ? "current" : ""}>
-                <button type="button" className="text" onClick={() => (p === current ? close() : open(api.openProject(p)))}>
-                  <Icon name="folder" />
-                  {p}
-                  {p === current && <span className="muted">geöffnet</span>}
-                </button>
-                <Button
-                  look="quiet"
-                  icon="copy"
-                  title={`Kopie von „${p}“ anlegen`}
-                  onClick={() => {
-                    setCopyOf(p);
-                    setName(`${p} Kopie`);
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-        <form
-          className="line"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <div className="field">
-            <label htmlFor="project-name">{copyOf ? `Kopie von „${copyOf}“` : "Neues Projekt"}</label>
-            <input
-              id="project-name"
-              key={copyOf} // take the focus when a copy is wanted
-              autoFocus={copyOf !== null}
-              value={name}
-              placeholder="Name"
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <Button look="primary" disabled={!name.trim()} onClick={submit}>
-            {copyOf ? "Kopieren" : "Anlegen"}
-          </Button>
-          {copyOf && (
-            <Button
-              onClick={() => {
-                setCopyOf(null);
-                setName("");
-              }}
-            >
-              Abbrechen
-            </Button>
-          )}
-        </form>
-        <div className="offers">
-          <h3>Beispiele</h3>
-          <p className="hint">Eine nachgebildete Steuerung fährt den Ablauf, TwinCAT ist dafür nicht nötig.</p>
-          {DEMOS.map(({ kind, name, text }) => (
-            <div className="offer" key={kind}>
-              <div>
-                <strong>{name}</strong>
-                <p className="hint">{text}</p>
-              </div>
-              <Button
-                icon="play"
-                look={projects.length ? undefined : "primary"}
-                title={`Beispiel „${name}“ öffnen und starten`}
-                onClick={() => open(api.openDemo(kind), kind)}
-              >
-                {busy === kind ? "Wird geladen …" : "Starten"}
-              </Button>
-            </div>
-          ))}
-        </div>
-      </fieldset>
-      {folder && <p className="hint">Änderungen werden sofort gespeichert, in {folder}</p>}
-    </Modal>
-  );
 }
 
 // ------------------------------------------------------------------ TwinCAT
@@ -281,12 +153,15 @@ function Gallery() {
   );
 }
 
+const IN_GRIPPER = { x: 10, y: 10, z: 10 }; // mm, for a sensor between the fingers
+
 function Insert({ template }: { template: Template }) {
-  const [values, setValues] = useState(() => defaults(template));
+  const [inGripper] = useState(() => template.kind === "zone" && selectedFrame()?.ofGripper);
+  const [values, setValues] = useState(() => ({ ...defaults(template), ...(inGripper && IN_GRIPPER) }));
   const [sketch, problem] = useSketch(template, values);
   const insert = () => {
     insertTemplate(template, values);
-    close();
+    closeDialog();
   };
   const hint = <p className="hint">{template.hint}</p>;
   const form = <ParamForm template={template} values={values} onChange={setValues} />;
@@ -318,6 +193,12 @@ function Insert({ template }: { template: Template }) {
       ) : (
         <>
           {hint}
+          {inGripper && (
+            <p className="hint">
+              Er kommt an den TCP und meldet, welches Teil der Greifer hält. Schmaler als das Teil, sonst sieht er auch
+              die Finger.
+            </p>
+          )}
           {form}
         </>
       )}
@@ -361,7 +242,7 @@ function Import({ file }: { file: File }) {
     // the middle of the lower side comes to the place in the view
     const middle: Vec3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, min[2]];
     const free = place === "view" ? freePlace([max[0] - min[0], max[1] - min[1]], middle) : { parent: WORLD, pose: ZERO };
-    close();
+    closeDialog();
     const id = await run(api.insertAsset(result.asset, split, free.parent, free.pose));
     if (id === undefined) return;
     added(id);

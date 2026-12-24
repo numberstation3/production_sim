@@ -54,4 +54,8 @@ export const ERRORS: Record<number, string> = {
   1: "AttachedTo: Dieses Objekt gibt es nicht",
   2: "AttachedTo: Die Kette würde sich im Kreis schließen",
   3: "Die Achsstellung ist mit den Maßen der Kinematik nicht möglich",
+  4: "Die Achse steht außerhalb von Minimum und Maximum",
 };
+
+/** Kinds of events that should not happen in a cell, see Event in backend/prodsim/sim.py */
+export const WARNINGS = new Set(["collision", "unreachable", "below", "above"]);

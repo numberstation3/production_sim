@@ -6,7 +6,7 @@ import { isInside } from "../math";
 import { ATTACHED, COLLISION, DETECT, EXISTS } from "../motion";
 import { run, set, shownMotion, useIsPart, useStore } from "../store";
 import { type Obj, WORLD } from "../types";
-import { Button } from "./fields";
+import { Button, FileButton } from "./fields";
 import { Icon } from "./icons";
 
 const DRAG_TYPE = "application/x-prodsim-object";
@@ -212,20 +212,9 @@ function InsertMenu() {
       <Button icon="plus" look="primary" pressed={open} onClick={() => setOpen(!open)}>
         Einfügen
       </Button>
-      <label className="button">
-        <Icon name="file" />
+      <FileButton icon="file" accept=".step,.stp,.stl" onFile={(file) => set({ dialog: { kind: "import", file } })}>
         STEP / STL
-        <input
-          type="file"
-          accept=".step,.stp,.stl"
-          hidden
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) set({ dialog: { kind: "import", file } });
-          }}
-        />
-      </label>
+      </FileButton>
       {open && (
         <div className="choices">
           {groups.map((g) => (

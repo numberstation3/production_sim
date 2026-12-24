@@ -17,6 +17,7 @@ import {
   partType,
   type Pose,
   type Template,
+  unitOf,
   type Vec3,
   WORLD,
 } from "../types";
@@ -355,10 +356,10 @@ function AxisSlider({ o, axis, label }: { o: Obj; axis: Axis; label?: string }) 
       />
       {linked ? (
         <output>
-          {format(value, 2)} {axis.type === "rot" ? "°" : "mm"}
+          {format(value, 2)} {unitOf(axis)}
         </output>
       ) : (
-        <NumberField value={value} digits={2} unit={axis.type === "rot" ? "°" : "mm"} onChange={store} />
+        <NumberField value={value} digits={2} unit={unitOf(axis)} onChange={store} />
       )}
       {wanted !== null && problem && <p className="reading bad">{problem}</p>}
     </div>
@@ -456,6 +457,43 @@ function useLinkNames(source: AxisLink["source"] | "none"): string[] {
   );
 }
 
+/** Names of the BOOL variables in the PLC. */
+function useBools(): string[] {
+  const online = useStore((s) => s.status.ads.online);
+  return useLoaded(
+    async () => (online ? await api.symbols() : []).filter((s) => s.type === "BOOL").map((s) => s.name),
+    [] as string[],
+    [online],
+  );
+}
+
+interface EndProps {
+  axis: Axis;
+  labels: [min: string, max: string];
+  examples: [min: string, max: string];
+  onChange: (changes: Partial<Axis>) => void;
+}
+
+/** Variables that tell the PLC when the axis is at one of its ends, like limit switches. */
+function EndFields({ axis, labels, examples, onChange }: EndProps) {
+  const bools = useBools();
+  return (["min", "max"] as const).map((end, k) => {
+    const key = `at_${end}` as const;
+    if (axis[end] === null && !axis[key]) return null; // there is no such end
+    return (
+      <TextField
+        key={end}
+        label={labels[k]}
+        value={axis[key]}
+        placeholder={`z. B. ${examples[k]}`}
+        options={bools}
+        title={`BOOL in der SPS, wie von einem Endschalter: TRUE ab 0,5 ${unitOf(axis)} vor diesem Ende`}
+        onChange={(name) => onChange({ [key]: name })}
+      />
+    );
+  });
+}
+
 const linkName = (a: Obj) => a.axis?.link?.name ?? "";
 
 /** Where all axes of a robot get their positions from, at one place. */
@@ -510,6 +548,14 @@ function LinkSection({ o }: { o: Obj }) {
           Übrige Achsen fortzählen
         </Button>
       )}
+      {together && first.axis && (
+        <EndFields
+          axis={first.axis}
+          labels={["Endlage offen in BOOL schreiben", "Endlage geschlossen in BOOL schreiben"]}
+          examples={["GVL_IO.bGreiferIstOffen", "GVL_IO.bGreiferIstZu"]}
+          onChange={(axis) => run(api.patch(first.id, { axis }))}
+        />
+      )}
       <p className="hint">Drehrichtung, Faktor und Versatz stehen in den Eigenschaften der einzelnen Achse.</p>
     </Section>
   );
@@ -526,8 +572,9 @@ function AxisSection({ o, axis, patch, isPart }: { o: Obj; axis: Axis; patch: Pa
   const error = useStore((s) => s.status.ads.errors[o.id]);
   const source = axis.link?.source ?? "none";
   const names = useLinkNames(source);
+  const [ends, setEnds] = useState(axis.at_min !== "" || axis.at_max !== ""); // whether they are shown
   const change = (changes: object) => patch({ axis: changes });
-  const unit = axis.type === "rot" ? "°" : "mm";
+  const unit = unitOf(axis);
   const direction = DIRECTIONS.find(([, d]) => d.every((c, k) => Math.abs(c - (axis.dir[k] as number)) < 1e-6));
   return (
     <Section title="Achse" onRemove={isPart ? undefined : () => patch({ axis: null })}>
@@ -606,6 +653,20 @@ function AxisSection({ o, axis, patch, isPart }: { o: Obj; axis: Axis; patch: Pa
         <NumberField label="Minimum" unit={unit} value={axis.min} placeholder="keins" onChange={(min) => change({ min })} onClear={() => change({ min: null })} />
         <NumberField label="Maximum" unit={unit} value={axis.max} placeholder="keins" onChange={(max) => change({ max })} onClear={() => change({ max: null })} />
       </div>
+      {(axis.min !== null || axis.max !== null || ends) && (
+        <details open={ends} onToggle={(e) => setEnds(e.currentTarget.open)}>
+          <summary>Endlagen an die SPS melden</summary>
+          {ends && (
+            <EndFields
+              axis={axis}
+              labels={["Endlage Minimum in BOOL schreiben", "Endlage Maximum in BOOL schreiben"]}
+              examples={["GVL_IO.bEndlageMin", "GVL_IO.bEndlageMax"]}
+              onChange={change}
+            />
+          )}
+          {!axis.link && error && <p className="reading bad">{error}</p>}
+        </details>
+      )}
     </Section>
   );
 }
@@ -621,14 +682,9 @@ function usePartTypes(): string[] {
 
 function SensorSection({ o, patch }: { o: Obj; patch: Patch }) {
   const s = o.sensor as NonNullable<Obj["sensor"]>;
-  const online = useStore((st) => st.status.ads.online);
   const error = useStore((st) => st.status.ads.errors[o.id]);
   const types = usePartTypes();
-  const symbols = useLoaded(
-    async () => (online ? await api.symbols() : []).filter((x) => x.type === "BOOL").map((x) => x.name),
-    [],
-    [online],
-  );
+  const bools = useBools();
   const change = (changes: object) => patch({ sensor: changes });
   return (
     <Section title="Sensor" onRemove={() => patch({ sensor: null })}>
@@ -674,7 +730,7 @@ function SensorSection({ o, patch }: { o: Obj; patch: Patch }) {
         label="Zusätzlich in BOOL schreiben"
         value={s.symbol}
         placeholder="z. B. GVL_IO.bLichtschranke"
-        options={symbols}
+        options={bools}
         title="Ohne Eintrag steht der Zustand nur in GVL_Sim.aObj[n].bDetect"
         onChange={(symbol) => change({ symbol })}
       />

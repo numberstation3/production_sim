@@ -14,7 +14,7 @@ from functools import cache
 from pathlib import Path
 from threading import RLock
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import Body, FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
@@ -23,7 +23,7 @@ from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import demo, plcif
+from . import archive, demo, plcif
 from .ads import LinkError
 from .camera.process import CameraProcess
 from .demo.stand_in import DEMOS, StandIn
@@ -247,6 +247,36 @@ class Simulator:
             self.engine.load(editor.scene, project.assets)
             self._show(editor.scene)
 
+    def load_file(self, data: bytes, file: str) -> str:
+        """Open a project that was saved as a file and tell its name."""
+        name = archive.unpack(self.workspace, data, file).name
+        self.open(name)
+        return name
+
+    def rename(self, name: str, new: str) -> None:
+        with self.lock:
+            if not self._is_open(name):
+                self.workspace.rename(self.workspace.open(name), new)
+                return
+            if self.recorder is not None:
+                raise ValueError("Bitte zuerst die Aufnahme beenden, sie wird in diesem Projekt gespeichert")
+            self.workspace.rename(self.open_editor().project, new)
+            self.clients.send(self.scene_message())
+
+    def delete(self, name: str) -> str:
+        """Move a project to the trash and tell where it is now."""
+        with self.lock:
+            if self._is_open(name):
+                self.set_live(False)
+                self.editor = None
+                self._start_stand_in(Scene())
+                self.engine.load(Scene(), {})
+                self._show(Scene())
+            return str(self.workspace.delete(name))
+
+    def _is_open(self, name: str) -> bool:
+        return self.editor is not None and self.editor.project.name == name
+
     def set_live(self, live: bool) -> None:
         with self.lock:
             if live:
@@ -383,6 +413,12 @@ def create_app(
     async def refused(_request: Request, e: Exception) -> JSONResponse:
         return JSONResponse({"detail": _message(e)}, 400)
 
+    @app.exception_handler(OSError)
+    async def disk(_request: Request, e: OSError) -> JSONResponse:
+        """For example no space left. A change that cannot be saved is not done."""
+        log.error("disk: %s", e)
+        return JSONResponse({"detail": f"Lesen oder Speichern ist nicht möglich: {e.strerror or e}"}, 500)
+
     @app.exception_handler(KeyError)
     async def missing(_request: Request, e: KeyError) -> JSONResponse:
         return JSONResponse({"detail": f"Nicht gefunden: {e.args[0] if e.args else ''}"}, 404)
@@ -391,11 +427,30 @@ def create_app(
 
     @app.get("/api/projects")
     def projects() -> dict[str, Any]:
-        return {"projects": workspace.projects(), "folder": str(workspace.root)}
+        found = [{"name": name, "saved": saved} for name, saved in workspace.projects().items()]
+        return {"projects": found, "folder": str(workspace.root)}
 
     @app.post("/api/projects")
     def create_project(r: NameRequest) -> None:
         sim.open(workspace.create(r.name).name)
+
+    @app.post("/api/projects/file")
+    async def load_project(request: Request, name: str) -> str:
+        return await run_in_threadpool(sim.load_file, await request.body(), name)
+
+    @app.get("/api/projects/{name}/file")
+    def project_file(name: str) -> Response:
+        data = archive.pack(workspace.open(name))
+        header = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}.zip"}
+        return Response(data, media_type="application/zip", headers=header)
+
+    @app.patch("/api/projects/{name}")
+    def rename_project(name: str, r: NameRequest) -> None:
+        sim.rename(name, r.name)
+
+    @app.delete("/api/projects/{name}")
+    def delete_project(name: str) -> str:
+        return sim.delete(name)
 
     @app.post("/api/projects/{name}/open")
     def open_project(name: str) -> None:

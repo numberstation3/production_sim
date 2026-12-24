@@ -1,24 +1,36 @@
 import { showRecording } from "../actions";
 import { api } from "../api";
+import { WARNINGS } from "../kinds";
 import { run, set, useStore } from "../store";
 import { Button, Segmented } from "./fields";
 import { Icon } from "./icons";
 
 export function Topbar() {
   const project = useStore((s) => s.project);
+  const connected = useStore((s) => s.connected);
   const canUndo = useStore((s) => s.canUndo);
   const canRedo = useStore((s) => s.canRedo);
   const panel = useStore((s) => s.panel);
-  const collisions = useStore((s) => s.events.filter((e) => e[1] === "collision").length);
+  const warnings = useStore((s) => s.events.filter((e) => WARNINGS.has(e[1])).length);
   const { live, recording } = useStore((s) => s.status);
 
   return (
     <header className="topbar">
-      <Button icon="folder" title="Projekt öffnen, anlegen oder kopieren" onClick={() => set({ dialog: { kind: "projects" } })}>
+      <Button
+        icon="folder"
+        title="Projekte: öffnen, anlegen, als Datei speichern und laden"
+        onClick={() => set({ dialog: { kind: "projects" } })}
+      >
         {project ?? "Kein Projekt"}
       </Button>
       {project && (
         <>
+          {connected && (
+            <span className="saved" title="Jede Änderung wird sofort im Projekt gespeichert">
+              <Icon name="check" size={13} />
+              gespeichert
+            </span>
+          )}
           <Button icon="undo" title="Rückgängig (Strg+Z)" disabled={!canUndo || live} onClick={() => run(api.undo())} />
           <Button icon="redo" title="Wiederholen (Strg+Y)" disabled={!canRedo || live} onClick={() => run(api.redo())} />
           <span className="space" />
@@ -61,12 +73,12 @@ export function Topbar() {
           </Button>
           <Button
             icon="list"
-            title="Ereignisse und Kollisionen"
+            title="Was in der Anlage passiert, auch Kollisionen und andere Warnungen"
             pressed={panel === "events"}
             onClick={() => set({ panel: panel === "events" ? "none" : "events" })}
           >
             Meldungen
-            {collisions > 0 && <b className="badge">{collisions}</b>}
+            {warnings > 0 && <b className="badge">{warnings}</b>}
           </Button>
           <AdsChip />
         </>

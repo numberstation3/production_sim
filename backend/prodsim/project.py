@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from .cad import Asset
@@ -18,6 +18,28 @@ from .model import Scene
 
 NAME = re.compile(r"[\w][\w .,()+-]{0,79}")
 GENERATED = re.compile(r"t[0-9a-f]{12}")  # asset made by a template, see Editor._build
+TRASH = "Papierkorb"  # folder beside the projects
+
+
+def free_name(name: str, taken: Callable[[str], bool]) -> str:
+    """The name itself, or with the next free number."""
+    if not taken(name):
+        return name
+    base = re.sub(r"[ _]\d+$", "", name)
+    k = 2
+    while taken(f"{base} {k}"):
+        k += 1
+    return f"{base} {k}"
+
+
+def used_assets(scene: Scene) -> dict[str, str]:
+    """All assets the scene needs, each with the name of an object that has it."""
+    used = {}
+    for o in scene.objects:
+        shapes = (o.geometry, o.magazine and o.magazine.geometry)
+        ids = [g.asset for g in shapes if g] + ([o.template.asset] if o.template else [])
+        used |= {asset_id: o.name for asset_id in ids if asset_id}
+    return used
 
 
 class Assets(Mapping):
@@ -73,8 +95,7 @@ class Project:
 
     def tidy(self, scene: Scene) -> None:
         """Delete the bodies of templates that nothing uses any more: each new dimension makes other ones."""
-        shapes = [g for o in scene.objects for g in (o.geometry, o.magazine and o.magazine.geometry) if g]
-        used = {g.asset for g in shapes} | {o.template.asset for o in scene.objects if o.template}
+        used = used_assets(scene)
         for asset_id in list(self.assets):
             if GENERATED.fullmatch(asset_id) and asset_id not in used:
                 self.assets.remove(asset_id)
@@ -106,11 +127,10 @@ class Workspace:
     def __init__(self, root: Path):
         self.root = root
 
-    def projects(self) -> list[str]:
-        found = [p.parent for p in self.root.glob("*/project.json")]
-        return [
-            f.name for f in sorted(found, key=lambda f: (f / "project.json").stat().st_mtime, reverse=True)
-        ]
+    def projects(self) -> dict[str, float]:
+        """All projects with the time when they were saved last, in seconds since 1970, the newest first."""
+        found = {p.parent.name: p.stat().st_mtime for p in self.root.glob("*/project.json")}
+        return dict(sorted(found.items(), key=lambda f: f[1], reverse=True))
 
     def open(self, name: str) -> Project:
         if name not in self.projects():
@@ -118,14 +138,7 @@ class Workspace:
         return Project(self.root / name)
 
     def create(self, name: str) -> Project:
-        name = name.strip()
-        if not NAME.fullmatch(name) or name.endswith("."):
-            raise ValueError(
-                "Bitte einen Namen aus Buchstaben, Ziffern, Leerzeichen und . , ( ) + - _ wählen"
-            )
-        if (self.root / name).exists():
-            raise ValueError(f"Es gibt schon ein Projekt „{name}“")
-        project = Project(self.root / name)
+        project = Project(self.root / self._new_name(name))
         project.assets.folder.mkdir(parents=True)
         project.save(Scene())
         return project
@@ -137,3 +150,41 @@ class Workspace:
         project.save(old.load())
         shutil.copytree(old.assets.folder, project.assets.folder, dirs_exist_ok=True)
         return project
+
+    def rename(self, project: Project, name: str) -> None:
+        """Give a project another name. It can stay open."""
+        folder = self.root / self._new_name(name, project)
+        project.folder.rename(folder)
+        project.folder, project.assets.folder = folder, folder / "assets"
+
+    def delete(self, name: str) -> Path:
+        """Move a project to the trash. Back at its old place it is a project again."""
+        project, trash = self.open(name), self.root / TRASH
+        trash.mkdir(exist_ok=True)
+        folder = trash / free_name(name, lambda n: (trash / n).exists())
+        project.folder.rename(folder)
+        return folder
+
+    def adopt(self, folder: Path, name: str) -> Project:
+        """Take over a folder as a new project under a name like this one."""
+        name = re.sub(r"^\W+", "", re.sub(r"[^\w .,()+-]+", " ", name))
+        target = self.root / free_name(name[:70].rstrip(" .") or "Projekt", self._taken)
+        folder.rename(target)
+        return Project(target)
+
+    def _taken(self, name: str) -> bool:
+        return name.casefold() == TRASH.casefold() or (self.root / name).exists()
+
+    def _new_name(self, name: str, project: Project | None = None) -> str:
+        """Check the name for a new project, or a new one for this project."""
+        name = name.strip()
+        if not NAME.fullmatch(name) or name.endswith("."):
+            raise ValueError(
+                "Bitte einen Namen aus Buchstaben, Ziffern, Leerzeichen und . , ( ) + - _ wählen"
+            )
+        folder = self.root / name
+        # on some systems "zelle" and "Zelle" are the same folder
+        same = project is not None and folder.exists() and folder.samefile(project.folder)
+        if self._taken(name) and not same:
+            raise ValueError(f"Es gibt schon ein Projekt „{name}“")
+        return name

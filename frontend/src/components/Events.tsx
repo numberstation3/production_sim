@@ -1,22 +1,31 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { api } from "../api";
+import { WARNINGS } from "../kinds";
 import { get, run, set, toast, useStore } from "../store";
-import { type Obj, partType, type SimEvent } from "../types";
-import { Button, Check } from "./fields";
+import { type Axis, type Obj, partType, type SimEvent, unitOf } from "../types";
+import { Button, Check, format } from "./fields";
 import { Icon, type IconName } from "./icons";
 import { Panel } from "./Panel";
 
-type Name = (id: number) => string;
+/** Text with the names of both objects and the axis of the first one. */
+type Text = (a: string, b: string, axis?: Axis | null) => string;
 
-const KINDS: Record<string, [IconName, (a: number, b: number, name: Name) => string]> = {
-  attach: ["link", (a, b, name) => `${name(a)} angehängt an ${name(b)}`],
-  release: ["link", (a, b, name) => `${name(a)} gelöst von ${name(b)}`],
-  detect: ["sensor", (a, b, name) => `${name(a)} erkennt ${name(b)}`],
-  clear: ["sensor", (a, _b, name) => `${name(a)} ist wieder frei`],
-  collision: ["warning", (a, b, name) => `Kollision: ${name(a)} und ${name(b)}`],
-  unreachable: ["warning", (a, _b, name) => `${name(a)} kann den Achsen nicht folgen, die Stellung ist mit seinen Maßen nicht möglich`],
-  remove: ["sink", (a, _b, name) => `${name(a)} aus der Szene genommen`],
-  refill: ["magazine", (a, _b, name) => `${name(a)} nachgefüllt`],
+const limit = (axis: Axis | null | undefined, end: "min" | "max") => {
+  const value = axis?.[end];
+  return axis && value != null ? ` von ${format(value)} ${unitOf(axis)}` : "";
+};
+
+const KINDS: Record<string, [IconName, Text]> = {
+  attach: ["link", (a, b) => `${a} angehängt an ${b}`],
+  release: ["link", (a, b) => `${a} gelöst von ${b}`],
+  detect: ["sensor", (a, b) => `${a} erkennt ${b}`],
+  clear: ["sensor", (a) => `${a} ist wieder frei`],
+  collision: ["warning", (a, b) => `Kollision: ${a} und ${b}`],
+  unreachable: ["warning", (a) => `${a} kann den Achsen nicht folgen, die Stellung ist mit seinen Maßen nicht möglich`],
+  below: ["warning", (a, _, axis) => `${a} unterschreitet das Minimum${limit(axis, "min")}`],
+  above: ["warning", (a, _, axis) => `${a} überschreitet das Maximum${limit(axis, "max")}`],
+  remove: ["sink", (a) => `${a} aus der Szene genommen`],
+  refill: ["magazine", (a) => `${a} nachgefüllt`],
   cycle: ["play", () => "Neuer Zyklus"],
   reset: ["reset", () => "Anlage zurückgesetzt"],
 };
@@ -26,16 +35,16 @@ export function Events() {
   const all = useStore((s) => s.events);
   const byId = useStore((s) => s.byId);
   const live = useStore((s) => s.status.live);
+  const names = useNames();
   const [only, setOnly] = useState(false);
-  const events = only ? all.filter((e) => e[1] === "collision") : all;
-  const name = (id: number) => byId.get(id)?.name ?? `Objekt ${id}`;
+  const events = only ? all.filter((e) => WARNINGS.has(e[1])) : all;
   return (
     <Panel
       title="Meldungen"
       head={
         <>
           <Check value={only} onChange={setOnly}>
-            nur Kollisionen
+            nur Warnungen
           </Check>
           <span className="space" />
           <Button disabled={!all.length} onClick={() => set({ events: [] })}>
@@ -46,7 +55,7 @@ export function Events() {
     >
       <ol className="events">
         {events.map((e, k) => (
-          <Line key={`${e.join()} ${all.length - k}`} event={e} name={name} byId={byId} />
+          <Line key={`${e.join()} ${all.length - k}`} event={e} names={names} byId={byId} />
         ))}
         {!events.length && (
           <li className="empty">
@@ -58,16 +67,31 @@ export function Events() {
   );
 }
 
-function Line({ event, name, byId }: { event: SimEvent; name: Name; byId: Map<number, Obj> }) {
+/** Every robot has an A1, so its name belongs to the names of its axes. */
+function useNames(): Map<number, string> {
+  const objects = useStore((s) => s.scene.objects);
+  return useMemo(() => {
+    const top = new Map(objects.flatMap((o) => (o.template?.ids ?? []).map((id) => [id, o])));
+    return new Map(
+      objects.map((o) => {
+        const robot = o.axis && top.get(o.id);
+        return [o.id, robot && robot !== o ? `${robot.name} ${o.name}` : o.name];
+      }),
+    );
+  }, [objects]);
+}
+
+function Line({ event, names, byId }: { event: SimEvent; names: Map<number, string>; byId: Map<number, Obj> }) {
   const [t, kind, a, b] = event;
   const [icon, text] = KINDS[kind] ?? ["list", () => kind];
   const [first, second] = [byId.get(a), byId.get(b)];
+  const name = (id: number) => names.get(id) ?? `Objekt ${id}`;
   return (
-    <li className={kind}>
+    <li className={WARNINGS.has(kind) ? "warning" : kind}>
       <time>{t.toFixed(2)} s</time>
       <Icon name={icon} size={14} />
       <button type="button" className="text" disabled={!first} onClick={() => set({ selection: a })}>
-        {text(a, b, name)}
+        {text(name(a), name(b), first?.axis)}
       </button>
       {kind === "collision" && first && second && (
         <Button

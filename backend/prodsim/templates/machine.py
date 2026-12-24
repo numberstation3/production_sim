@@ -36,7 +36,11 @@ class MachineParams(Model):
     body: bool = Field(True, title="Einfache Geometrie", description="Aus, wenn eigene CAD-Daten kommen")
 
 
-def rot(direction: Vec3, low: float = -180, high: float = 180, value: float = 0.0) -> Axis:
+WRIST = (-360, 360)  # usual range of an axis that turns the flange
+ENDLESS = (None, None)
+
+
+def rot(direction: Vec3, low: float | None = -180, high: float | None = 180, value: float = 0.0) -> Axis:
     return Axis(type="rot", dir=direction, min=low, max=high, value=round(value, 6))
 
 

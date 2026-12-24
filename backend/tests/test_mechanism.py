@@ -168,7 +168,9 @@ def test_axes_that_do_not_fit_are_reported(ed):
     before = sim.states[r["Flansch"]].world.copy()
     sim.step(0.01, dict.fromkeys(r.axes(), 0.0))  # the NC has not been started yet
     sim.step(0.01, dict.fromkeys(r.axes(), 1.0))
-    assert [(e.kind, e.obj) for e in sim.drain_events()] == [("unreachable", r.top)]
+    # besides, each cylinder is shorter than it can be
+    events = [(e.kind, e.obj) for e in sim.drain_events()]
+    assert sorted(events) == [*(("below", i) for i in r.axes()), ("unreachable", r.top)]
     for i in (r.top, r["Flansch"]):
         assert state_for_plc(sim, sim.states[i])["nError"][0] == plcif.ERR_KIN
     assert np.allclose(sim.states[r["Flansch"]].world, before)

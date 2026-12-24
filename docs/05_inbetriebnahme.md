@@ -138,6 +138,7 @@ Oben auf **Live** schalten. In XAE bei der Achse unter **Online → Set** alle F
 1. Die übrigen Achsen aus der Achsliste anlegen. Gleiche Namen mit fortlaufender Nummer sparen Arbeit, zum Beispiel `Roboter A1` … `Roboter A6`.
 2. Beim Roboter die erste Achse auswählen und **Übrige Achsen fortzählen** drücken.
 3. Achsen ohne NC, zum Beispiel Zylinder, bekommen eine SPS-Variable, siehe [`03_ads.md`](03_ads.md) §6.
+4. Bei jeder Achse **Minimum** und **Maximum** aus dem Datenblatt eintragen. Fährt die NC darüber hinaus, steht es unter **Meldungen**.
 
 Danach **jede Achse einzeln** prüfen:
 
@@ -334,7 +335,7 @@ Danach MCS-Offset und Werkzeug eintragen und im Simulator den passenden Bezug w�
 | 2 | Aufbauen und befestigen. Was auf einem Tisch eingefügt wird, gehört schon zum Tisch, ein Greifer schon zum Flansch. Den Werkstückträger am Schlitten befestigen | [`02_bedienung.md`](02_bedienung.md) §4, §5 |
 | 3 | Kinematiken mit den echten Maßen, Achsen verknüpfen und prüfen | Stufe 3 und 6 |
 | 4 | Teile und Magazine anlegen | [`02_bedienung.md`](02_bedienung.md) §7 |
-| 5 | Sensoren setzen und mit den Eingangsvariablen der SPS verbinden | [`02_bedienung.md`](02_bedienung.md) §8 |
+| 5 | Sensoren setzen. Sie und die Endlagen von Greifern und Zylindern mit den Eingangsvariablen der SPS verbinden | [`02_bedienung.md`](02_bedienung.md) §8, [`03_ads.md`](03_ads.md) §6 |
 | 6 | Montageprüfung für jedes Teil einstellen | [`02_bedienung.md`](02_bedienung.md) §9 |
 | 7 | Bezug wählen: Alles, was ein Roboter anfährt, auf dessen **MCS** | [`04_sps.md`](04_sps.md) §7 |
 | 8 | `E_SimObj.TcDUT` holen und in das SPS-Projekt übernehmen | [`04_sps.md`](04_sps.md) §8 |
@@ -354,7 +355,7 @@ Alles, was es nur im Simulator gibt (`F_SimAttach`, `stPose` aus `GVL_Sim`), am 
 | 2 | Jede Achse im Stillstand: Simulator und XAE | gleich auf 0,01 | |
 | 3 | Flanschlage in vier Stellungen (mit Transformation) | gleich auf 0,01 mm | |
 | 4 | Ein vollständiger Ablauf | alle Teile montiert, `bMountOk` überall TRUE | |
-| 5 | Dauerlauf 30 Minuten | keine Kollision, kein Verbindungsabbruch | |
+| 5 | Dauerlauf 30 Minuten | keine Warnung unter **Meldungen**, kein Verbindungsabbruch | |
 | 6 | **Zurücksetzen** mitten im Ablauf | Ablauf beginnt von vorn | |
 | 7 | Verbindung trennen und wiederherstellen | Alles bleibt stehen, danach beginnt der Ablauf von vorn | |
 | 8 | Taktzeit aufzeichnen | Wert notiert, Aufzeichnung liegt im Projekt | |
@@ -372,7 +373,7 @@ Alles, was es nur im Simulator gibt (`F_SimAttach`, `stPose` aus `GVL_Sim`), am 
 | SPS-Bausteine | Übersetzen sie in TwinCAT ohne Fehler und Warnungen? | `plc/Sim`, `plc/Robot`, `plc/LinksRechts`, `plc/Demo` |
 | NC-Port 501 | Beantwortet er Sammelanfragen? Wenn nicht, fragt der Simulator jede Achse einzeln, das dauert länger | `Target.sum_read` in `backend/prodsim/ads.py` |
 | SPS-Port 851 | Liefert er Größe und Lage von `GVL_Sim.aObj[1]`, und nimmt er einzelne Bereiche eines Feldes über ein Handle an? | `PlcPart` in `backend/prodsim/ads.py` |
-| Sensorvariablen | Der Simulator schreibt beim Verbinden einmal den vorhandenen Wert zurück, um Konstanten zu erkennen. Lehnt TwinCAT das bei einer Konstante wirklich ab? | `_writable` in `backend/prodsim/ads.py` |
+| Variablen für Sensoren und Endlagen | Der Simulator schreibt beim Verbinden einmal den vorhandenen Wert zurück, um Konstanten zu erkennen. Lehnt TwinCAT das bei einer Konstante wirklich ab? | `_writable` in `backend/prodsim/ads.py` |
 | Zeitverhalten | Wie lange dauert der Datenaustausch über das Netz der VM? Reichen 10 ms? | Verbindungsfenster, Zeile unter den Schritten |
 | Online-Change | Bleibt die Unterbrechung unter 0,5 s? | `FB_SimLink`, Zeit in `tonStill` |
 | Kinematiken | Stimmen die Annahmen? | [`07_kinematiken.md`](07_kinematiken.md) §4 |

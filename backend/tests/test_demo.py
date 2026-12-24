@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from helpers import Cell
+from helpers import PROBLEMS, Cell
 
 from prodsim import ads, demo, frames
 from prodsim.camera import lens
@@ -60,7 +60,7 @@ def test_one_product(project):
         ("Platine 1", "Platinenhalter 1"),
         ("Deckel 1", "Gehäuse 1"),
     ]
-    assert [e for e in run.events if e[0] == "collision"] == []
+    assert [e for e in run.events if e[0] in PROBLEMS] == []
     assert ("detect", "Lichtschranke", "Deckel 1") in run.events
 
 
@@ -104,7 +104,7 @@ def test_from_left_to_right(transfer_project):
     run = Cell(transfer_project, scene, transfer.Transfer(lambda: scene))
     run.run(60, lambda c: c.events.count(("reset", "", "")) == 2)
     assert run.program.note == ""
-    assert [e for e in run.events if e[0] == "collision"] == []
+    assert [e for e in run.events if e[0] in PROBLEMS] == []
     placed = [e[1] for e in run.events if e[0] == "attach" and e[2] == transfer.RIGHT]
     assert placed == [*transfer.PARTS, *transfer.PARTS]
 
@@ -169,7 +169,7 @@ def test_demo_in_the_server(tmp_path, monkeypatch):
         client.patch("/api/scene", json={"ads": {"ip": "127.0.0.6"}})
         assert sim.stand_in is None
         assert client.post("/api/demo/montage").status_code == 200  # the project exists already
-        assert client.get("/api/projects").json()["projects"] == [cell.NAME]
+        assert [p["name"] for p in client.get("/api/projects").json()["projects"]] == [cell.NAME]
         # the other demo has a program of its own
         assert client.post("/api/demo/umsetzen").status_code == 200
         parts = [o.id for o in sim.editor.scene.objects if o.mount]
